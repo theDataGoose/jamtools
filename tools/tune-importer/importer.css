@@ -1,0 +1,198 @@
+.intro { color: var(--muted); margin-bottom: 20px; }
+.intro a { color: var(--accent); }
+
+.search-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.search-form input {
+  flex: 1;
+  font-size: 1rem;
+  padding: 8px 10px;
+}
+
+.search-form button {
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.status {
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.status-error { color: #c0463a; }
+
+.results-list {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.result-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  color: var(--ink);
+  text-align: left;
+}
+
+.result-item:hover { border-color: var(--accent); }
+
+.result-type {
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-transform: capitalize;
+}
+
+.settings-panel-block {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.settings-panel-block h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.settings-panel-block .setting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+.playback-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.playback-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.playback-panel button {
+  padding: 8px 14px;
+  font-size: 0.95rem;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.playback-panel button:hover { border-color: var(--accent); }
+
+.bpm-setting {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.bpm-setting input {
+  width: 70px;
+  padding: 6px 8px;
+  font-size: 0.95rem;
+}
+
+.sound-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sound-toggle input {
+  cursor: pointer;
+}
+
+.scrub-input {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tab-output-wrap {
+  position: relative;
+}
+
+/* left/top/height are set by core/playback.js as it moves across the
+   (now fully visible, no-scroll-needed) wrapped notation. */
+.playhead {
+  position: absolute;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  opacity: 0.85;
+  transition: left 0.05s linear;
+}
+
+.warning {
+  background: #4a3320;
+  color: #f0c896;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.88rem;
+}
+
+.tab-output {
+  margin-bottom: 12px;
+}
+
+.tab-scroll {
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 4px;
+}
+
+.tune-tab-svg { display: block; }
+
+.bar-line-thin { stroke: var(--ink); stroke-width: 1.2; }
+.bar-line-thick { stroke: var(--ink); stroke-width: 2.5; }
+.repeat-dot { fill: var(--ink); }
+.ending-label { font-size: 12px; fill: var(--muted); }
+
+.fret-box-shifted { stroke: var(--accent); stroke-dasharray: 2 2; }
+
+.attribution {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.attribution a { color: var(--accent); }

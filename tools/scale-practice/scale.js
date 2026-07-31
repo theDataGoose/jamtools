@@ -1,0 +1,97 @@
+import { TONICS, tonicById, SCALE_TYPES, scaleTypeById, scaleMidiSequence, scaleNoteSequence } from '../../js/core/keys.js';
+import { pickTabPositions } from '../../js/core/fretboard.js';
+import { renderWrappedTabSVG, renderWrappedStaffSVG } from '../../js/core/notation.js';
+import { createPlaybackController } from '../../js/core/playback.js';
+
+const tonicSelect = document.getElementById('tonic-select');
+const typeSelect = document.getElementById('type-select');
+const octavesSelect = document.getElementById('octaves-select');
+const displaySelect = document.getElementById('display-select');
+const tabOutput = document.getElementById('tab-output');
+const playBtn = document.getElementById('play-btn');
+const restartBtn = document.getElementById('restart-btn');
+const bpmInput = document.getElementById('bpm-input');
+const soundToggle = document.getElementById('sound-toggle');
+
+const NOTE_DURATION = 0.25; // one quarter note per scale step
+const BEAT_LENGTH = 0.25; // 1 beat = 1 quarter note, so BPM means what it says
+const STORAGE_PREFIX = 'mandolin.scalePractice.';
+
+// No scrub input: the whole exercise is meant to be visible at once (see
+// loadScale below), so there's nothing to scrub through.
+const playback = createPlaybackController({ playBtn, restartBtn, bpmInput, soundToggle, scrubInput: null });
+
+for (const tonic of TONICS) {
+  const option = document.createElement('option');
+  option.value = tonic.id;
+  option.textContent = tonic.name;
+  tonicSelect.appendChild(option);
+}
+
+for (const type of SCALE_TYPES) {
+  const option = document.createElement('option');
+  option.value = type.id;
+  option.textContent = type.name;
+  typeSelect.appendChild(option);
+}
+
+function loadScale() {
+  const tonic = tonicById(tonicSelect.value);
+  const scaleType = scaleTypeById(typeSelect.value);
+  const numOctaves = Number(octavesSelect.value) || 1;
+
+  let rendered;
+  if (displaySelect.value === 'staff') {
+    const notes = scaleNoteSequence(tonic, scaleType, { numOctaves });
+    rendered = renderWrappedStaffSVG(notes, BEAT_LENGTH, 640);
+  } else {
+    const midis = scaleMidiSequence(tonic, scaleType, { numOctaves });
+    const positions = pickTabPositions(midis);
+    const tabEvents = midis.map((midi, i) => {
+      const pos = positions[i];
+      if (!pos) return { kind: 'rest', duration: NOTE_DURATION };
+      return {
+        kind: 'note',
+        stringIndex: pos.stringIndex,
+        fret: pos.fret,
+        duration: NOTE_DURATION,
+        notatedDuration: NOTE_DURATION,
+        octaveShift: pos.octaveShift,
+        midi,
+      };
+    });
+    rendered = renderWrappedTabSVG(tabEvents, BEAT_LENGTH, 640, false); // false: no rhythm row
+  }
+
+  tabOutput.innerHTML = `<div class="tab-output-wrap"><div class="tab-scroll">${rendered.svg}</div></div>`;
+  const scrollDiv = tabOutput.querySelector('.tab-scroll');
+  playback.load(rendered.timeline, rendered.totalBeats, Number(bpmInput.value) || 80, scrollDiv);
+}
+
+function saveSettings() {
+  localStorage.setItem(STORAGE_PREFIX + 'tonicId', tonicSelect.value);
+  localStorage.setItem(STORAGE_PREFIX + 'typeId', typeSelect.value);
+  localStorage.setItem(STORAGE_PREFIX + 'octaves', octavesSelect.value);
+  localStorage.setItem(STORAGE_PREFIX + 'display', displaySelect.value);
+}
+
+for (const el of [tonicSelect, typeSelect, octavesSelect, displaySelect]) {
+  el.addEventListener('change', () => {
+    saveSettings();
+    loadScale();
+  });
+}
+
+const savedTonicId = localStorage.getItem(STORAGE_PREFIX + 'tonicId');
+if (savedTonicId && tonicById(savedTonicId).id === savedTonicId) tonicSelect.value = savedTonicId;
+
+const savedTypeId = localStorage.getItem(STORAGE_PREFIX + 'typeId');
+if (savedTypeId && scaleTypeById(savedTypeId).id === savedTypeId) typeSelect.value = savedTypeId;
+
+const savedOctaves = localStorage.getItem(STORAGE_PREFIX + 'octaves');
+if (savedOctaves === '1' || savedOctaves === '2' || savedOctaves === '3') octavesSelect.value = savedOctaves;
+
+const savedDisplay = localStorage.getItem(STORAGE_PREFIX + 'display');
+if (savedDisplay === 'tab' || savedDisplay === 'staff') displaySelect.value = savedDisplay;
+
+loadScale();

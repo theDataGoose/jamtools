@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Note ID Flashcards — Mandolin Tools</title>
+<link rel="stylesheet" href="../../css/shell.css" />
+<link rel="stylesheet" href="flashcards.css" />
+</head>
+<body>
+<header class="shell-header">
+  <a href="../../index.html">&larr; Mandolin Tools</a>
+  <h1>Note ID Flashcards</h1>
+</header>
+<main>
+  <div class="settings-panel">
+    <label class="setting">
+      <span>Key</span>
+      <select id="key-select"></select>
+    </label>
+    <fieldset class="setting timing-setting">
+      <legend>Flip after</legend>
+      <label><input type="radio" name="timing" value="1" /> 1s</label>
+      <label><input type="radio" name="timing" value="3" checked /> 3s</label>
+      <label><input type="radio" name="timing" value="6" /> 6s</label>
+      <label><input type="radio" name="timing" value="click" /> Click / press</label>
+    </fieldset>
+  </div>
+
+  <div class="flashcard" tabindex="0">
+    <div class="card-inner" id="card-inner">
+      <div class="card-face card-front">
+        <div id="card-front-content"></div>
+      </div>
+      <div class="card-face card-back">
+        <div id="card-back-content"></div>
+        <div id="note-name" class="note-name"></div>
+      </div>
+    </div>
+  </div>
+
+  <p id="card-prompt" class="card-prompt">Click the card, or press Space</p>
+</main>
+<script type="module" src="flashcards.js"></script>
+</body>
+</html>

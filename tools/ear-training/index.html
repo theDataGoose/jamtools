@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ear Training — Mandolin Tools</title>
+<link rel="stylesheet" href="../../css/shell.css" />
+<link rel="stylesheet" href="../note-flashcards/flashcards.css" />
+<link rel="stylesheet" href="eartraining.css" />
+</head>
+<body>
+<header class="shell-header">
+  <a href="../../index.html">&larr; Mandolin Tools</a>
+  <h1>Ear Training</h1>
+</header>
+<main>
+  <div class="mode-tabs">
+    <button class="mode-tab" data-mode="single" type="button">Single Notes</button>
+    <button class="mode-tab" data-mode="snippet" type="button">Snippets</button>
+  </div>
+
+  <div id="single-settings" class="settings-panel-block">
+    <label class="setting">
+      <span>Key</span>
+      <select id="key-select"></select>
+    </label>
+  </div>
+
+  <div id="snippet-settings" class="settings-panel-block" hidden>
+    <p class="snippet-blurb">A random few-note excerpt from a random tune on thesession.org. Listen, try to play it back, then flip to check.</p>
+  </div>
+
+  <div id="status" class="status" hidden></div>
+
+  <div class="flashcard" tabindex="0">
+    <div class="card-inner" id="card-inner">
+      <div class="card-face card-front">
+        <div class="card-mystery">?</div>
+      </div>
+      <div class="card-face card-back">
+        <div id="card-back-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ear-controls">
+    <button id="play-audio-btn" type="button">&#9654; Play</button>
+  </div>
+
+  <p id="card-prompt" class="card-prompt">Click Play to listen, then click the card to reveal</p>
+  <p id="attribution" class="attribution" hidden></p>
+</main>
+<script src="../../js/lib/abcjs-basic-min.js"></script>
+<script type="module" src="eartraining.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tune Importer — Mandolin Tools</title>
+<link rel="stylesheet" href="../../css/shell.css" />
+<link rel="stylesheet" href="importer.css" />
+</head>
+<body>
+<header class="shell-header">
+  <a href="../../index.html">&larr; Mandolin Tools</a>
+  <h1>Tune Importer</h1>
+</header>
+<main>
+  <p class="intro">
+    Search <a href="https://thesession.org" target="_blank" rel="noopener">thesession.org</a>
+    for a tune and convert it to mandolin tab.
+  </p>
+
+  <form id="search-form" class="search-form">
+    <input id="search-input" type="text" placeholder="Tune name, e.g. Cooley's" autocomplete="off" />
+    <button type="submit">Search</button>
+  </form>
+
+  <div id="status" class="status" hidden></div>
+
+  <ul id="results-list" class="results-list"></ul>
+
+  <div id="settings-panel" class="settings-panel-block" hidden>
+    <h2 id="tune-name"></h2>
+    <p><a id="tune-link" target="_blank" rel="noopener"></a></p>
+    <label class="setting">
+      <span>Setting</span>
+      <select id="setting-select"></select>
+    </label>
+    <label class="setting">
+      <span>Notation</span>
+      <select id="notation-select">
+        <option value="tab">Tab</option>
+        <option value="staff">Staff notation</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="warning" class="warning" hidden></div>
+
+  <div id="playback-panel" class="playback-panel" hidden>
+    <div class="playback-controls">
+      <button id="play-btn" type="button">&#9654; Play</button>
+      <button id="restart-btn" type="button" title="Back to start">&#9198;</button>
+      <label class="setting bpm-setting">
+        <span>Tempo (BPM)</span>
+        <input id="bpm-input" type="number" min="20" max="300" step="1" />
+      </label>
+      <label class="setting sound-toggle">
+        <input id="sound-toggle" type="checkbox" checked />
+        <span>Sound</span>
+      </label>
+    </div>
+    <input id="scrub-input" class="scrub-input" type="range" min="0" max="1000" value="0" step="1" />
+  </div>
+
+  <div id="tab-output" class="tab-output"></div>
+
+  <p id="attribution" class="attribution" hidden></p>
+</main>
+<script src="../../js/lib/abcjs-basic-min.js"></script>
+<script type="module" src="importer.js"></script>
+</body>
+</html>

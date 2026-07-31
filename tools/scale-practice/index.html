@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scale Practice — Mandolin Tools</title>
+<link rel="stylesheet" href="../../css/shell.css" />
+<link rel="stylesheet" href="../tune-importer/importer.css" />
+</head>
+<body>
+<header class="shell-header">
+  <a href="../../index.html">&larr; Mandolin Tools</a>
+  <h1>Scale Practice</h1>
+</header>
+<main>
+  <p class="intro">Pick a tonic, a scale type, and how many octaves, then work through it ascending then descending - starting as low on the neck as that tonic allows.</p>
+
+  <div class="settings-panel-block">
+    <label class="setting">
+      <span>Tonic</span>
+      <select id="tonic-select"></select>
+    </label>
+    <label class="setting">
+      <span>Scale type</span>
+      <select id="type-select"></select>
+    </label>
+    <label class="setting">
+      <span>Octaves</span>
+      <select id="octaves-select">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+      </select>
+    </label>
+    <label class="setting">
+      <span>Display</span>
+      <select id="display-select">
+        <option value="tab">Tab</option>
+        <option value="staff">Staff notation</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="playback-panel" class="playback-panel">
+    <div class="playback-controls">
+      <button id="play-btn" type="button">&#9654; Play</button>
+      <button id="restart-btn" type="button" title="Back to start">&#9198;</button>
+      <label class="setting bpm-setting">
+        <span>Tempo (BPM)</span>
+        <input id="bpm-input" type="number" min="20" max="300" step="1" value="80" />
+      </label>
+      <label class="setting sound-toggle">
+        <input id="sound-toggle" type="checkbox" checked />
+        <span>Sound</span>
+      </label>
+    </div>
+  </div>
+
+  <div id="tab-output" class="tab-output"></div>
+</main>
+<script type="module" src="scale.js"></script>
+</body>
+</html>
