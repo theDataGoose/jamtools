@@ -3,20 +3,30 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ear Training — Mandolin Tools</title>
+<title>Ear Training — Jam Tools</title>
 <link rel="stylesheet" href="../../css/shell.css" />
 <link rel="stylesheet" href="../note-flashcards/flashcards.css" />
 <link rel="stylesheet" href="eartraining.css" />
 </head>
 <body>
 <header class="shell-header">
-  <a href="../../index.html">&larr; Mandolin Tools</a>
+  <a href="../../index.html">&larr; Jam Tools</a>
   <h1>Ear Training</h1>
 </header>
 <main>
   <div class="mode-tabs">
     <button class="mode-tab" data-mode="single" type="button">Single Notes</button>
     <button class="mode-tab" data-mode="snippet" type="button">Snippets</button>
+  </div>
+
+  <div class="settings-panel-block">
+    <label class="setting">
+      <span>Instrument</span>
+      <select id="instrument-select">
+        <option value="mandolin">Mandolin</option>
+        <option value="guitar">Guitar</option>
+      </select>
+    </label>
   </div>
 
   <div id="single-settings" class="settings-panel-block">

@@ -1,8 +1,9 @@
 import { TONICS, tonicById, SCALE_TYPES, scaleTypeById, scaleMidiSequence, scaleNoteSequence } from '../../js/core/keys.js';
-import { pickTabPositions } from '../../js/core/fretboard.js';
+import { pickTabPositions, instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
 import { renderWrappedTabSVG, renderWrappedStaffSVG } from '../../js/core/notation.js';
 import { createPlaybackController } from '../../js/core/playback.js';
 
+const instrumentSelect = document.getElementById('instrument-select');
 const tonicSelect = document.getElementById('tonic-select');
 const typeSelect = document.getElementById('type-select');
 const octavesSelect = document.getElementById('octaves-select');
@@ -36,6 +37,7 @@ for (const type of SCALE_TYPES) {
 }
 
 function loadScale() {
+  const instrument = instrumentById(instrumentSelect.value);
   const tonic = tonicById(tonicSelect.value);
   const scaleType = scaleTypeById(typeSelect.value);
   const numOctaves = Number(octavesSelect.value) || 1;
@@ -46,7 +48,7 @@ function loadScale() {
     rendered = renderWrappedStaffSVG(notes, BEAT_LENGTH, 640);
   } else {
     const midis = scaleMidiSequence(tonic, scaleType, { numOctaves });
-    const positions = pickTabPositions(midis);
+    const { positions } = pickTabPositions(instrument, midis);
     const tabEvents = midis.map((midi, i) => {
       const pos = positions[i];
       if (!pos) return { kind: 'rest', duration: NOTE_DURATION };
@@ -57,10 +59,11 @@ function loadScale() {
         duration: NOTE_DURATION,
         notatedDuration: NOTE_DURATION,
         octaveShift: pos.octaveShift,
-        midi,
+        midi: pos.midi,
       };
     });
-    rendered = renderWrappedTabSVG(tabEvents, BEAT_LENGTH, 640, false); // false: no rhythm row
+    // false: no rhythm row
+    rendered = renderWrappedTabSVG(tabEvents, BEAT_LENGTH, 640, false, instrument.strings.length);
   }
 
   tabOutput.innerHTML = `<div class="tab-output-wrap"><div class="tab-scroll">${rendered.svg}</div></div>`;
@@ -69,18 +72,22 @@ function loadScale() {
 }
 
 function saveSettings() {
+  localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
   localStorage.setItem(STORAGE_PREFIX + 'tonicId', tonicSelect.value);
   localStorage.setItem(STORAGE_PREFIX + 'typeId', typeSelect.value);
   localStorage.setItem(STORAGE_PREFIX + 'octaves', octavesSelect.value);
   localStorage.setItem(STORAGE_PREFIX + 'display', displaySelect.value);
 }
 
-for (const el of [tonicSelect, typeSelect, octavesSelect, displaySelect]) {
+for (const el of [instrumentSelect, tonicSelect, typeSelect, octavesSelect, displaySelect]) {
   el.addEventListener('change', () => {
     saveSettings();
     loadScale();
   });
 }
+
+const savedInstrumentId = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+if (savedInstrumentId && instrumentById(savedInstrumentId).id === savedInstrumentId) instrumentSelect.value = savedInstrumentId;
 
 const savedTonicId = localStorage.getItem(STORAGE_PREFIX + 'tonicId');
 if (savedTonicId && tonicById(savedTonicId).id === savedTonicId) tonicSelect.value = savedTonicId;

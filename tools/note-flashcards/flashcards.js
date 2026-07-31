@@ -1,10 +1,11 @@
 import { KEYS, keyById } from '../../js/core/keys.js';
-import { buildPoolForKey } from '../../js/core/fretboard.js';
+import { buildPoolForKey, instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
 import { renderStaffSVG, renderTabSVG, labelFor } from '../../js/core/notation.js';
 
 const STORAGE_KEY_ID = 'mandolin.flashcards.keyId';
 const STORAGE_TIMING = 'mandolin.flashcards.timing';
 
+const instrumentSelect = document.getElementById('instrument-select');
 const keySelect = document.getElementById('key-select');
 const timingInputs = document.querySelectorAll('input[name="timing"]');
 const cardInner = document.getElementById('card-inner');
@@ -23,6 +24,7 @@ for (const key of KEYS) {
 let pool = [];
 let currentNote = null;
 let lastNote = null;
+let currentInstrument = instrumentById(instrumentSelect.value);
 let phase = 'question';
 let timerId = null;
 
@@ -58,7 +60,7 @@ function flipToAnswer() {
   if (phase !== 'question') return;
   clearTimeout(timerId);
   phase = 'answer';
-  backContainer.innerHTML = renderTabSVG(currentNote);
+  backContainer.innerHTML = renderTabSVG(currentNote, currentInstrument.strings.length);
   noteNameEl.textContent = labelFor(currentNote);
   cardInner.classList.add('flipped');
   promptEl.textContent = 'Click the card for the next note';
@@ -73,12 +75,17 @@ function handleAdvance() {
 }
 
 function rebuildPool() {
+  currentInstrument = instrumentById(instrumentSelect.value);
   const key = keyById(keySelect.value);
-  pool = buildPoolForKey(key);
+  pool = buildPoolForKey(currentInstrument, key);
   showQuestion();
 }
 
 function restoreSettings() {
+  const savedInstrumentId = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+  if (savedInstrumentId && instrumentById(savedInstrumentId).id === savedInstrumentId) {
+    instrumentSelect.value = savedInstrumentId;
+  }
   const savedKeyId = localStorage.getItem(STORAGE_KEY_ID);
   if (savedKeyId && keyById(savedKeyId).id === savedKeyId) {
     keySelect.value = savedKeyId;
@@ -89,6 +96,11 @@ function restoreSettings() {
     if (match) match.checked = true;
   }
 }
+
+instrumentSelect.addEventListener('change', () => {
+  localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
+  rebuildPool();
+});
 
 keySelect.addEventListener('change', () => {
   localStorage.setItem(STORAGE_KEY_ID, keySelect.value);

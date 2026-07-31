@@ -1,5 +1,5 @@
 import { KEYS, keyById } from '../../js/core/keys.js';
-import { buildPoolForKey, pickTabPositions } from '../../js/core/fretboard.js';
+import { buildPoolForKey, pickTabPositions, instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
 import { renderStaffSVG, renderTabSVG, labelFor, renderTuneTabSVG } from '../../js/core/notation.js';
 import { parseTuneAbc } from '../../js/core/abc.js';
 import * as audio from '../../js/core/audio.js';
@@ -12,6 +12,7 @@ const SINGLE_KEY_STORAGE = 'mandolin.earTraining.keyId';
 const modeTabs = document.querySelectorAll('.mode-tab');
 const singleSettings = document.getElementById('single-settings');
 const snippetSettings = document.getElementById('snippet-settings');
+const instrumentSelect = document.getElementById('instrument-select');
 const keySelect = document.getElementById('key-select');
 const statusEl = document.getElementById('status');
 const cardInner = document.getElementById('card-inner');
@@ -70,12 +71,12 @@ async function fetchRandomTuneSetting() {
   return { tune, setting };
 }
 
-function buildSnippetFromSetting(tune, setting) {
+function buildSnippetFromSetting(tune, setting, instrument) {
   const parsed = parseTuneAbc(setting.abc, { key: setting.key, type: tune.type });
   const { events, beatLength, suggestedBpm } = parsed;
 
   const noteEvents = events.filter((e) => e.type === 'note');
-  const positions = pickTabPositions(noteEvents.map((e) => e.midi));
+  const { positions } = pickTabPositions(instrument, noteEvents.map((e) => e.midi));
 
   const tabEvents = noteEvents
     .map((ev, i) => {
@@ -88,7 +89,7 @@ function buildSnippetFromSetting(tune, setting) {
         duration: ev.duration,
         notatedDuration: ev.notatedDuration,
         octaveShift: pos.octaveShift,
-        midi: ev.midi,
+        midi: pos.midi,
         startBeam: ev.startBeam,
         endBeam: ev.endBeam,
       };
@@ -102,7 +103,7 @@ function buildSnippetFromSetting(tune, setting) {
   const start = Math.floor(Math.random() * (maxStart + 1));
   const slice = tabEvents.slice(start, start + snippetLength);
 
-  const rendered = renderTuneTabSVG(slice, beatLength);
+  const rendered = renderTuneTabSVG(slice, beatLength, true, instrument.strings.length);
   return { rendered, suggestedBpm };
 }
 
@@ -135,8 +136,8 @@ function showFront() {
 function renderBack() {
   if (!current) return;
   if (current.kind === 'note') {
-    const { note } = current;
-    cardBackContent.innerHTML = `<div class="note-reveal-notation">${renderStaffSVG(note)}${renderTabSVG(note)}</div><div class="note-name">${labelFor(note)}${note.octave}</div>`;
+    const { note, instrument } = current;
+    cardBackContent.innerHTML = `<div class="note-reveal-notation">${renderStaffSVG(note)}${renderTabSVG(note, instrument.strings.length)}</div><div class="note-name">${labelFor(note)}${note.octave}</div>`;
   } else if (current.kind === 'snippet') {
     cardBackContent.innerHTML = `<div class="card-back-snippet">${current.rendered.svg}</div>`;
     attributionEl.innerHTML = current.attributionHTML;
@@ -168,11 +169,13 @@ async function nextCard() {
   audio.stopAll();
   current = null;
 
+  const instrument = instrumentById(instrumentSelect.value);
+
   if (mode === 'single') {
     const key = keyById(keySelect.value);
-    const pool = buildPoolForKey(key);
+    const pool = buildPoolForKey(instrument, key);
     const note = pool[Math.floor(Math.random() * pool.length)];
-    current = { kind: 'note', note };
+    current = { kind: 'note', note, instrument };
     setStatus('');
     return;
   }
@@ -184,7 +187,7 @@ async function nextCard() {
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const { tune, setting } = await fetchRandomTuneSetting();
-      const snippet = buildSnippetFromSetting(tune, setting);
+      const snippet = buildSnippetFromSetting(tune, setting, instrument);
       if (!snippet) continue; // too short, try another
       const importerUrl = `../tune-importer/index.html?tuneId=${tune.id}&settingId=${setting.id}`;
       const attributionHTML = `From <a href="${tune.url}" target="_blank" rel="noopener">${tune.name}</a> on <a href="https://thesession.org" target="_blank" rel="noopener">The Session</a> (setting by ${setting.member?.name || 'a contributor'}), used under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>. <a href="${importerUrl}" target="_blank" rel="noopener">Open this tune in Tune Importer &rarr;</a>`;
@@ -215,10 +218,18 @@ playAudioBtn.addEventListener('click', (e) => {
   playCurrent();
 });
 
+instrumentSelect.addEventListener('change', () => {
+  localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
+  nextCard();
+});
+
 keySelect.addEventListener('change', () => {
   localStorage.setItem(SINGLE_KEY_STORAGE, keySelect.value);
   nextCard();
 });
+
+const savedInstrumentId = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+if (savedInstrumentId && instrumentById(savedInstrumentId).id === savedInstrumentId) instrumentSelect.value = savedInstrumentId;
 
 const savedKeyId = localStorage.getItem(SINGLE_KEY_STORAGE);
 if (savedKeyId && keyById(savedKeyId).id === savedKeyId) keySelect.value = savedKeyId;

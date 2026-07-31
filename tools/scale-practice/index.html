@@ -3,19 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Scale Practice — Mandolin Tools</title>
+<title>Scale Practice — Jam Tools</title>
 <link rel="stylesheet" href="../../css/shell.css" />
 <link rel="stylesheet" href="../tune-importer/importer.css" />
 </head>
 <body>
 <header class="shell-header">
-  <a href="../../index.html">&larr; Mandolin Tools</a>
+  <a href="../../index.html">&larr; Jam Tools</a>
   <h1>Scale Practice</h1>
 </header>
 <main>
   <p class="intro">Pick a tonic, a scale type, and how many octaves, then work through it ascending then descending - starting as low on the neck as that tonic allows.</p>
 
   <div class="settings-panel-block">
+    <label class="setting">
+      <span>Instrument</span>
+      <select id="instrument-select">
+        <option value="mandolin">Mandolin</option>
+        <option value="guitar">Guitar</option>
+      </select>
+    </label>
     <label class="setting">
       <span>Tonic</span>
       <select id="tonic-select"></select>

@@ -1,5 +1,5 @@
 import { parseTuneAbc } from '../../js/core/abc.js';
-import { pickTabPositions } from '../../js/core/fretboard.js';
+import { pickTabPositions, instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
 import { renderWrappedTabSVG, renderWrappedPitchedStaffSVG } from '../../js/core/notation.js';
 import { createPlaybackController } from '../../js/core/playback.js';
 
@@ -14,8 +14,10 @@ const resultsList = document.getElementById('results-list');
 const settingsPanel = document.getElementById('settings-panel');
 const tuneNameEl = document.getElementById('tune-name');
 const tuneLinkEl = document.getElementById('tune-link');
+const instrumentSelect = document.getElementById('instrument-select');
 const settingSelect = document.getElementById('setting-select');
 const notationSelect = document.getElementById('notation-select');
+const octaveNoteEl = document.getElementById('octave-note');
 const warningEl = document.getElementById('warning');
 const tabOutput = document.getElementById('tab-output');
 const attributionEl = document.getElementById('attribution');
@@ -31,11 +33,19 @@ const playback = createPlaybackController({ playBtn, restartBtn, bpmInput, sound
 const savedNotation = localStorage.getItem(NOTATION_STORAGE_KEY);
 if (savedNotation === 'tab' || savedNotation === 'staff') notationSelect.value = savedNotation;
 
+const savedInstrumentId = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+if (savedInstrumentId && instrumentById(savedInstrumentId).id === savedInstrumentId) instrumentSelect.value = savedInstrumentId;
+
 let currentTune = null;
 let currentSettingIndex = 0;
 
 notationSelect.addEventListener('change', () => {
   localStorage.setItem(NOTATION_STORAGE_KEY, notationSelect.value);
+  if (currentTune) convertSetting(currentTune, currentSettingIndex);
+});
+
+instrumentSelect.addEventListener('change', () => {
+  localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
   if (currentTune) convertSetting(currentTune, currentSettingIndex);
 });
 
@@ -147,6 +157,7 @@ function convertSetting(tune, settingIndex) {
   const setting = tune.settings[settingIndex];
   tabOutput.innerHTML = '';
   warningEl.hidden = true;
+  octaveNoteEl.hidden = true;
   playbackPanel.hidden = true;
 
   let parsed;
@@ -157,9 +168,10 @@ function convertSetting(tune, settingIndex) {
     return;
   }
   const { events, beatLength, suggestedBpm, keySignature } = parsed;
+  const instrument = instrumentById(instrumentSelect.value);
 
   const noteMidis = events.filter((e) => e.type === 'note').map((e) => e.midi);
-  const positions = pickTabPositions(noteMidis);
+  const { positions, globalShiftOctaves } = pickTabPositions(instrument, noteMidis);
 
   let posIndex = 0;
   let shiftedCount = 0;
@@ -180,7 +192,14 @@ function convertSetting(tune, settingIndex) {
       duration: ev.duration,
       notatedDuration: ev.notatedDuration,
       octaveShift: pos.octaveShift,
+      // midi is the tune's canonical (as-published) pitch - the staff view
+      // reads that so it always shows/sounds the tune at its written
+      // register. soundingMidi is what the tab position actually plays,
+      // which can differ by a whole-tune octave shift (see globalShiftOctaves
+      // below) - the tab view's audio follows soundingMidi so what you hear
+      // always matches what's fretted.
       midi: ev.midi,
+      soundingMidi: pos.midi,
       letter: ev.letter,
       accidental: ev.accidental,
       octave: ev.octave,
@@ -192,16 +211,23 @@ function convertSetting(tune, settingIndex) {
   const rendered =
     notationSelect.value === 'staff'
       ? renderWrappedPitchedStaffSVG(tabEvents, beatLength, 640, keySignature)
-      : renderWrappedTabSVG(tabEvents, beatLength, 640);
+      : renderWrappedTabSVG(tabEvents, beatLength, 640, true, instrument.strings.length);
 
   tabOutput.innerHTML = `<div class="tab-output-wrap"><div class="tab-scroll">${rendered.svg}</div><div class="playhead"></div></div>`;
   const playheadEl = tabOutput.querySelector('.playhead');
   playback.load(rendered.timeline, rendered.totalBeats, suggestedBpm, null, playheadEl);
   playbackPanel.hidden = !rendered.timeline.length;
 
+  if (globalShiftOctaves) {
+    const dir = globalShiftOctaves < 0 ? 'lower' : 'higher';
+    const n = Math.abs(globalShiftOctaves);
+    octaveNoteEl.textContent = `Shown ${n} octave${n === 1 ? '' : 's'} ${dir} than written, for a comfortable fretting range on ${instrument.name.toLowerCase()}.`;
+    octaveNoteEl.hidden = false;
+  }
+
   if (shiftedCount || unplayableCount) {
     const parts = [];
-    if (shiftedCount) parts.push(`${shiftedCount} note${shiftedCount === 1 ? '' : 's'} moved an octave to stay playable`);
+    if (shiftedCount) parts.push(`${shiftedCount} note${shiftedCount === 1 ? '' : 's'} moved an extra octave to stay playable`);
     if (unplayableCount) parts.push(`${unplayableCount} note${unplayableCount === 1 ? '' : 's'} couldn't be placed on the fretboard and were skipped`);
     warningEl.textContent = parts.join('; ') + '.';
     warningEl.hidden = false;

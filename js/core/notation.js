@@ -69,14 +69,13 @@ export function renderStaffSVG(note) {
   return svg;
 }
 
-export function renderTabSVG(note) {
+export function renderTabSVG(note, numStrings = 4) {
   const width = 220;
   const height = 200;
   const staffLeft = 40;
   const staffRight = width - 20;
   const topLineY = 60;
   const lineGap = 22;
-  const numStrings = 4;
 
   let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg">`;
   svg += `<text x="4" y="${topLineY + lineGap * 1.5 + 5}" class="tab-label">TAB</text>`;
@@ -128,7 +127,6 @@ function topPadFor(showRhythm) {
 }
 const TUNE_LEFT_PAD = 16;
 const TUNE_RIGHT_PAD = 24;
-const NUM_STRINGS = 4;
 
 function widthForDuration(duration) {
   return Math.max(30, (duration / 0.125) * 24);
@@ -299,12 +297,12 @@ function renderRhythmStemsAndBeams(rowNotes) {
 // horizontal staff lines - callers draw those separately, since a wrapped
 // multi-row layout wants every row's lines spanning the same full width
 // rather than each row only as wide as its own content).
-function renderRow(rowEvents, beatLength, startBeat, yOffset, showRhythm, rowHeight) {
+function renderRow(rowEvents, beatLength, startBeat, yOffset, showRhythm, rowHeight, numStrings) {
   let x = TUNE_LEFT_PAD;
   let beat = startBeat;
   const top = topPadFor(showRhythm) + yOffset;
-  const bottomY = top + (NUM_STRINGS - 1) * TUNE_LINE_GAP;
-  const midY = top + ((NUM_STRINGS - 1) * TUNE_LINE_GAP) / 2;
+  const bottomY = top + (numStrings - 1) * TUNE_LINE_GAP;
+  const midY = top + ((numStrings - 1) * TUNE_LINE_GAP) / 2;
   let body = '';
   const timeline = [];
   const rhythmNotes = []; // collected for the stem/beam pass below, drawn once every note's x position in this row is known
@@ -322,7 +320,7 @@ function renderRow(rowEvents, beatLength, startBeat, yOffset, showRhythm, rowHei
     } else if (ev.kind === 'note') {
       const w = widthForDuration(ev.duration);
       const beatSpan = ev.duration / beatLength;
-      const displayRow = NUM_STRINGS - 1 - ev.stringIndex;
+      const displayRow = numStrings - 1 - ev.stringIndex;
       const y = top + displayRow * TUNE_LINE_GAP;
       const boxX = x + w / 2;
       const cls = ev.octaveShift ? 'fret-box fret-box-shifted' : 'fret-box';
@@ -333,7 +331,12 @@ function renderRow(rowEvents, beatLength, startBeat, yOffset, showRhythm, rowHei
       }
       body += `<rect x="${boxX - 11}" y="${y - 10}" width="22" height="20" class="${cls}" />`;
       body += `<text x="${boxX}" y="${y + 5}" class="fret-number">${ev.fret}</text>`;
-      timeline.push({ xStart: x, xEnd: x + w, beatStart: beat, beatEnd: beat + beatSpan, midi: ev.midi, rowTop: yOffset, rowHeight });
+      // soundingMidi (when present - see tune-importer/importer.js) is the
+      // pitch this fret position actually plays, which can differ from the
+      // tune's canonical ev.midi by a whole-tune octave shift chosen to keep
+      // the tab in a comfortable range - audio should follow whichever the
+      // fret is actually fretted to, not the as-published pitch.
+      timeline.push({ xStart: x, xEnd: x + w, beatStart: beat, beatEnd: beat + beatSpan, midi: ev.soundingMidi ?? ev.midi, rowTop: yOffset, rowHeight });
       x += w;
       beat += beatSpan;
     }
@@ -344,23 +347,23 @@ function renderRow(rowEvents, beatLength, startBeat, yOffset, showRhythm, rowHei
   return { body, timeline, endX: x, endBeat: beat };
 }
 
-function tabLinesSvg(top, width) {
+function tabLinesSvg(top, width, numStrings) {
   let s = '';
-  for (let i = 0; i < NUM_STRINGS; i++) {
+  for (let i = 0; i < numStrings; i++) {
     const y = top + i * TUNE_LINE_GAP;
     s += `<line x1="0" y1="${y}" x2="${width}" y2="${y}" class="staff-line" />`;
   }
   return s;
 }
 
-export function renderTuneTabSVG(tabEvents, beatLength, showRhythm = true) {
+export function renderTuneTabSVG(tabEvents, beatLength, showRhythm = true, numStrings = 4) {
   const topPad = topPadFor(showRhythm);
-  const height = topPad + (NUM_STRINGS - 1) * TUNE_LINE_GAP + 24;
-  const row = renderRow(tabEvents, beatLength, 0, 0, showRhythm, height);
+  const height = topPad + (numStrings - 1) * TUNE_LINE_GAP + 24;
+  const row = renderRow(tabEvents, beatLength, 0, 0, showRhythm, height, numStrings);
   const width = row.endX + TUNE_RIGHT_PAD;
 
   let svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg tune-tab-svg">`;
-  svg += tabLinesSvg(topPad, width);
+  svg += tabLinesSvg(topPad, width, numStrings);
   svg += row.body;
   svg += `</svg>`;
   return { svg, timeline: row.timeline, totalBeats: row.endBeat };
@@ -373,7 +376,7 @@ const ROW_GAP = 40; // vertical gap between wrapped rows
 // glance (Scale Practice) rather than followed via horizontal scroll (Tune
 // Importer). Bars/rests/notes are greedily packed row by row; a row breaks
 // before whichever event would overflow it.
-export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, showRhythm = true) {
+export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, showRhythm = true, numStrings = 4) {
   const rows = wrapByMeasure(tabEvents, maxRowWidth, TUNE_LEFT_PAD);
 
   // rowHeight is the FULL vertical span one row consumes, including its own
@@ -382,7 +385,7 @@ export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, sh
   // much room the rhythm row needs, so consecutive rows crept into each
   // other: row N's rhythm glyphs would land on top of row N-1's tab lines.
   const topPad = topPadFor(showRhythm);
-  const rowHeight = topPad + (NUM_STRINGS - 1) * TUNE_LINE_GAP + ROW_GAP;
+  const rowHeight = topPad + (numStrings - 1) * TUNE_LINE_GAP + ROW_GAP;
 
   // First pass: render each row's content and find the true overall width
   // (normally maxRowWidth, but a single event wider than maxRowWidth - an
@@ -391,7 +394,7 @@ export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, sh
   let beat = 0;
   let maxWidth = maxRowWidth;
   const renderedRows = rows.map((rowEvents, i) => {
-    const rendered = renderRow(rowEvents, beatLength, beat, i * rowHeight, showRhythm, rowHeight);
+    const rendered = renderRow(rowEvents, beatLength, beat, i * rowHeight, showRhythm, rowHeight, numStrings);
     beat = rendered.endBeat;
     maxWidth = Math.max(maxWidth, rendered.endX + TUNE_RIGHT_PAD);
     return rendered;
@@ -403,12 +406,12 @@ export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, sh
   let body = '';
   let timeline = [];
   renderedRows.forEach((rendered, i) => {
-    body += tabLinesSvg(topPad + i * rowHeight, maxWidth);
+    body += tabLinesSvg(topPad + i * rowHeight, maxWidth, numStrings);
     body += rendered.body;
     timeline = timeline.concat(rendered.timeline);
   });
 
-  const height = topPad + (rows.length - 1) * rowHeight + (NUM_STRINGS - 1) * TUNE_LINE_GAP + 24;
+  const height = topPad + (rows.length - 1) * rowHeight + (numStrings - 1) * TUNE_LINE_GAP + 24;
 
   let svg = `<svg viewBox="0 0 ${maxWidth} ${height}" width="${maxWidth}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg tune-tab-svg">`;
   svg += body;

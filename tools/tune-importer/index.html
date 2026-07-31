@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Tune Importer — Mandolin Tools</title>
+<title>Tune Importer — Jam Tools</title>
 <link rel="stylesheet" href="../../css/shell.css" />
 <link rel="stylesheet" href="importer.css" />
 </head>
 <body>
 <header class="shell-header">
-  <a href="../../index.html">&larr; Mandolin Tools</a>
+  <a href="../../index.html">&larr; Jam Tools</a>
   <h1>Tune Importer</h1>
 </header>
 <main>
   <p class="intro">
     Search <a href="https://thesession.org" target="_blank" rel="noopener">thesession.org</a>
-    for a tune and convert it to mandolin tab.
+    for a tune and convert it to tab.
   </p>
 
   <form id="search-form" class="search-form">
@@ -31,6 +31,13 @@
     <h2 id="tune-name"></h2>
     <p><a id="tune-link" target="_blank" rel="noopener"></a></p>
     <label class="setting">
+      <span>Instrument</span>
+      <select id="instrument-select">
+        <option value="mandolin">Mandolin</option>
+        <option value="guitar">Guitar</option>
+      </select>
+    </label>
+    <label class="setting">
       <span>Setting</span>
       <select id="setting-select"></select>
     </label>
@@ -42,6 +49,8 @@
       </select>
     </label>
   </div>
+
+  <div id="octave-note" class="octave-note" hidden></div>
 
   <div id="warning" class="warning" hidden></div>
 
