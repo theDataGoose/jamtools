@@ -5,17 +5,12 @@ import { staffStep, noteLabel } from './notes.js';
 
 const LINE_GAP = 16; // px between adjacent staff lines
 const HALF_GAP = LINE_GAP / 2;
-const BOTTOM_LINE_Y = 130; // y coordinate of the bottom staff line (E4, diff 0)
 const STAFF_STEP_E4 = staffStep('E', 4); // bottom line of the treble staff, in absolute staff-step units
 
 // All position math below works in "diff" units: staffStep(note) - STAFF_STEP_E4.
 // diff 0/2/4/6/8 are the 5 staff lines (E4 G4 B4 D5 F5); odd diffs are the spaces between them.
 function diffFor(letter, octave) {
   return staffStep(letter, octave) - STAFF_STEP_E4;
-}
-
-function yForDiff(diff) {
-  return BOTTOM_LINE_Y - diff * HALF_GAP;
 }
 
 function ledgerDiffsFor(diff) {
@@ -28,12 +23,30 @@ function ledgerDiffsFor(diff) {
   return diffs;
 }
 
+// A guitar's open low E (E2) sits two full octaves below the staff - far
+// more ledger lines than the fixed-height canvas this used to have room
+// for, so that note's head (and its ledger lines) rendered below the
+// visible viewBox and simply didn't show up ("dropped off the card").
+// Sizing topMargin/bottomMargin/height from the actual note's ledger needs
+// (the same technique renderWrappedStaffSVG already uses for a whole
+// sequence of notes) means any note - however far above or below the
+// staff - always has room to be seen in full.
 export function renderStaffSVG(note) {
   const width = 220;
-  const height = 200;
   const staffLeft = 60;
   const staffRight = width - 20;
-  const topLineY = yForDiff(8);
+
+  const diff = diffFor(note.letter, note.octave);
+  const ledgerAbove = diff > 8 ? Math.ceil((diff - 8) / 2) : 0;
+  const ledgerBelow = diff < 0 ? Math.ceil(-diff / 2) : 0;
+
+  const topMargin = 40 + ledgerAbove * LINE_GAP; // room for the clef glyph + any ledger lines above
+  const staffHeight = 4 * LINE_GAP;
+  const bottomMargin = 40 + ledgerBelow * LINE_GAP; // room for any ledger lines below + stem tail
+  const height = topMargin + staffHeight + bottomMargin;
+
+  const topLineY = topMargin;
+  const bottomLineY = topLineY + staffHeight;
 
   let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg">`;
 
@@ -44,12 +57,11 @@ export function renderStaffSVG(note) {
 
   svg += `<text x="${staffLeft - 38}" y="${topLineY + LINE_GAP * 3 + 6}" class="clef-glyph">&#x1D11E;</text>`;
 
-  const diff = diffFor(note.letter, note.octave);
   const noteX = staffLeft + 90;
-  const noteY = yForDiff(diff);
+  const noteY = bottomLineY - diff * HALF_GAP;
 
   for (const ledgerDiff of ledgerDiffsFor(diff)) {
-    const y = yForDiff(ledgerDiff);
+    const y = bottomLineY - ledgerDiff * HALF_GAP;
     svg += `<line x1="${noteX - 14}" y1="${y}" x2="${noteX + 14}" y2="${y}" class="ledger-line" />`;
   }
 
