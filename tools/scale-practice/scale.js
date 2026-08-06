@@ -2,6 +2,7 @@ import { TONICS, tonicById, SCALE_TYPES, scaleTypeById, scaleMidiSequence, scale
 import { pickTabPositions, instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
 import { renderWrappedTabSVG, renderWrappedStaffSVG } from '../../js/core/notation.js';
 import { createPlaybackController } from '../../js/core/playback.js';
+import { computeMaxRowWidth, computeDisplayScale, onResize } from '../../js/core/responsive.js';
 
 const instrumentSelect = document.getElementById('instrument-select');
 const tonicSelect = document.getElementById('tonic-select');
@@ -42,10 +43,12 @@ function loadScale() {
   const scaleType = scaleTypeById(typeSelect.value);
   const numOctaves = Number(octavesSelect.value) || 1;
 
+  const maxRowWidth = computeMaxRowWidth(tabOutput);
+  const displayScale = computeDisplayScale(tabOutput);
   let rendered;
   if (displaySelect.value === 'staff') {
     const notes = scaleNoteSequence(tonic, scaleType, { numOctaves });
-    rendered = renderWrappedStaffSVG(notes, BEAT_LENGTH, 640);
+    rendered = renderWrappedStaffSVG(notes, BEAT_LENGTH, maxRowWidth);
   } else {
     const midis = scaleMidiSequence(tonic, scaleType, { numOctaves });
     const { positions } = pickTabPositions(instrument, midis);
@@ -63,10 +66,10 @@ function loadScale() {
       };
     });
     // false: no rhythm row
-    rendered = renderWrappedTabSVG(tabEvents, BEAT_LENGTH, 640, false, instrument.strings.length);
+    rendered = renderWrappedTabSVG(tabEvents, BEAT_LENGTH, maxRowWidth, false, instrument.strings.length);
   }
 
-  tabOutput.innerHTML = `<div class="tab-output-wrap"><div class="tab-scroll">${rendered.svg}</div></div>`;
+  tabOutput.innerHTML = `<div class="tab-output-wrap" style="zoom: ${displayScale}"><div class="tab-scroll">${rendered.svg}</div></div>`;
   const scrollDiv = tabOutput.querySelector('.tab-scroll');
   playback.load(rendered.timeline, rendered.totalBeats, Number(bpmInput.value) || 80, scrollDiv);
 }
@@ -100,5 +103,9 @@ if (savedOctaves === '1' || savedOctaves === '2' || savedOctaves === '3') octave
 
 const savedDisplay = localStorage.getItem(STORAGE_PREFIX + 'display');
 if (savedDisplay === 'tab' || savedDisplay === 'staff') displaySelect.value = savedDisplay;
+
+// Re-flows to the new width on rotation/resize, rather than leaving the
+// exercise stuck at whatever width it first rendered at.
+onResize(loadScale);
 
 loadScale();

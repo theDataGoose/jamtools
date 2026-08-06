@@ -1,0 +1,199 @@
+.intro { color: var(--muted); margin-bottom: 20px; }
+
+.create-list-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.create-list-form input {
+  flex: 1;
+  font-size: 1rem;
+  padding: 8px 10px;
+}
+
+.create-list-form button {
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.empty-message {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.lists-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.list-tile {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.list-tile-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--ink);
+  padding: 0;
+  padding-right: 20px; /* room for the delete button below */
+}
+
+.list-tile-btn h2 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+
+.list-tile-btn p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.list-tile-delete {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.list-tile-delete:hover { color: #c0463a; }
+
+.settings-panel-block {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.back-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 0;
+  margin-bottom: 14px;
+}
+
+.back-btn:hover { color: var(--accent); }
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.detail-name-input {
+  flex: 1;
+  font-size: 1.1rem;
+  font-weight: 600;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.delete-list-btn {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.delete-list-btn:hover { border-color: #c0463a; color: #c0463a; }
+
+.tune-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tune-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.tune-row-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tune-row-info a {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.98rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tune-row-info a:hover { color: var(--accent); }
+
+.tune-row-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.tune-row-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tune-row-actions button {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.tune-row-actions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.tune-row-actions button:disabled { opacity: 0.35; cursor: default; }
+
+.tune-row-actions .remove-btn:hover:not(:disabled) { border-color: #c0463a; color: #c0463a; }

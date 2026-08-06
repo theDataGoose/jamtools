@@ -62,6 +62,41 @@
   text-transform: capitalize;
 }
 
+.setlist-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.setlist-nav button {
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.setlist-nav button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.setlist-nav button:disabled { opacity: 0.35; cursor: default; }
+
+.setlist-nav-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .settings-panel-block {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -82,6 +117,24 @@
   font-size: 0.85rem;
   color: var(--muted);
   margin-top: 10px;
+}
+
+#add-to-setlist-btn {
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+.setlist-status {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .playback-panel {
@@ -194,7 +247,11 @@
   padding: 12px 4px;
 }
 
-.tune-tab-svg { display: block; }
+/* Safety net, not the primary fix (see computeMaxRowWidth in
+   core/responsive.js) - if a row ever ends up wider than its container
+   anyway (an unusually busy single measure, say), scale it down to fit
+   instead of overflowing the viewport. */
+.tune-tab-svg { display: block; max-width: 100%; height: auto; }
 
 .bar-line-thin { stroke: var(--ink); stroke-width: 1.2; }
 .bar-line-thick { stroke: var(--ink); stroke-width: 2.5; }

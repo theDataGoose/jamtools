@@ -148,6 +148,32 @@ function widthOfEvent(ev) {
   return ev.kind === 'bar' ? (ev.barType === 'bar_thin' ? 14 : 22) : widthForDuration(ev.duration);
 }
 
+// Falls back to plain per-event wrapping (no measure awareness) for event
+// streams with no bar lines at all - e.g. Scale Practice's note sequences,
+// which have no concept of a measure at all. Measure-aware wrapping (below)
+// only makes sense when there are measures to respect; without any bars,
+// treating the whole sequence as "one measure" (as it used to) meant it could
+// never wrap onto more than one row, at any width - breaking wherever fits,
+// like this, is both the old pre-measure-aware behavior and exactly correct
+// here.
+function wrapByEvent(tabEvents, maxRowWidth, rowStartWidth) {
+  const rows = [];
+  let currentRow = [];
+  let currentWidth = rowStartWidth;
+  for (const ev of tabEvents) {
+    const w = widthOfEvent(ev);
+    if (currentWidth + w > maxRowWidth && currentRow.length) {
+      rows.push(currentRow);
+      currentRow = [];
+      currentWidth = rowStartWidth;
+    }
+    currentRow.push(ev);
+    currentWidth += w;
+  }
+  if (currentRow.length) rows.push(currentRow);
+  return rows;
+}
+
 // Groups a flat event stream into whole measures (each ending at its closing
 // bar line), then greedily packs whole measures into rows - real notation
 // always wraps at a barline, never mid-measure, so a measure that would
@@ -155,6 +181,10 @@ function widthOfEvent(ev) {
 // measure wider than maxRowWidth on its own (an implausibly busy bar) still
 // gets its own row rather than being clipped or split.
 function wrapByMeasure(tabEvents, maxRowWidth, rowStartWidth) {
+  if (!tabEvents.some((ev) => ev.kind === 'bar')) {
+    return wrapByEvent(tabEvents, maxRowWidth, rowStartWidth);
+  }
+
   const measures = [];
   let currentMeasure = [];
   for (const ev of tabEvents) {

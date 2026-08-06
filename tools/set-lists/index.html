@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Set Lists — Jam Tools</title>
+<link rel="stylesheet" href="../../css/shell.css" />
+<link rel="stylesheet" href="setlists.css" />
+</head>
+<body>
+<header class="shell-header">
+  <a href="../../index.html">&larr; Jam Tools</a>
+  <h1>Set Lists</h1>
+</header>
+<main>
+  <p class="intro">Save tunes from the Tune Importer into named lists, so a session's repertoire is one tap away next time.</p>
+
+  <div id="list-of-lists-view">
+    <form id="create-list-form" class="create-list-form">
+      <input id="new-list-name" type="text" placeholder="New set list name" autocomplete="off" />
+      <button type="submit">Create</button>
+    </form>
+
+    <p id="empty-message" class="empty-message" hidden>No set lists yet - create one above, or add a tune to one from the Tune Importer.</p>
+
+    <ul id="lists-grid" class="lists-grid"></ul>
+  </div>
+
+  <div id="list-detail-view" class="settings-panel-block" hidden>
+    <button id="back-to-lists-btn" type="button" class="back-btn">&larr; All set lists</button>
+
+    <div class="detail-header">
+      <input id="detail-name-input" type="text" class="detail-name-input" />
+      <button id="delete-list-btn" type="button" class="delete-list-btn">Delete list</button>
+    </div>
+
+    <p id="detail-empty-message" class="empty-message" hidden>No tunes in this list yet - add some from the Tune Importer.</p>
+
+    <ul id="tune-list" class="tune-list"></ul>
+  </div>
+</main>
+<script type="module" src="setlists.js"></script>
+</body>
+</html>

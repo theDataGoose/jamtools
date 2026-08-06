@@ -27,6 +27,12 @@
 
   <ul id="results-list" class="results-list"></ul>
 
+  <div id="setlist-nav" class="setlist-nav" hidden>
+    <button id="setlist-prev-btn" type="button">&#8592; Prev</button>
+    <span id="setlist-nav-label" class="setlist-nav-label"></span>
+    <button id="setlist-next-btn" type="button">Next &#8594;</button>
+  </div>
+
   <div id="settings-panel" class="settings-panel-block" hidden>
     <h2 id="tune-name"></h2>
     <p><a id="tune-link" target="_blank" rel="noopener"></a></p>
@@ -50,6 +56,19 @@
     </label>
   </div>
 
+  <div id="setlist-panel" class="settings-panel-block" hidden>
+    <label class="setting">
+      <span>Add to set list</span>
+      <select id="setlist-select"></select>
+    </label>
+    <label class="setting" id="new-setlist-wrap" hidden>
+      <span>New list name</span>
+      <input id="new-setlist-name" type="text" placeholder="e.g. Tuesday Jam" autocomplete="off" />
+    </label>
+    <button id="add-to-setlist-btn" type="button">Add tune</button>
+    <span id="setlist-status" class="setlist-status" hidden></span>
+  </div>
+
   <div id="octave-note" class="octave-note" hidden></div>
 
   <div id="warning" class="warning" hidden></div>
@@ -71,6 +90,12 @@
   </div>
 
   <div id="tab-output" class="tab-output"></div>
+
+  <div id="setlist-nav-bottom" class="setlist-nav" hidden>
+    <button id="setlist-prev-btn-bottom" type="button">&#8592; Prev</button>
+    <span id="setlist-nav-label-bottom" class="setlist-nav-label"></span>
+    <button id="setlist-next-btn-bottom" type="button">Next &#8594;</button>
+  </div>
 
   <p id="attribution" class="attribution" hidden></p>
 </main>
