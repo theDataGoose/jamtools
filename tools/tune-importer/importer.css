@@ -253,12 +253,9 @@
    instead of overflowing the viewport. */
 .tune-tab-svg { display: block; max-width: 100%; height: auto; }
 
-.bar-line-thin { stroke: var(--ink); stroke-width: 1.2; }
-.bar-line-thick { stroke: var(--ink); stroke-width: 2.5; }
-.repeat-dot { fill: var(--ink); }
-.ending-label { font-size: 12px; fill: var(--muted); }
-
-.fret-box-shifted { stroke: var(--accent); stroke-dasharray: 2 2; }
+/* Bar lines, repeat dots, fret numbers and the rest of the engraving
+   vocabulary are styled in css/shell.css - notation.js is shared core, so
+   its styles belong in the stylesheet every tool loads rather than here. */
 
 .attribution {
   font-size: 0.78rem;

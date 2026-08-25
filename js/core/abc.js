@@ -149,9 +149,13 @@ export function parseTuneAbc(abcString, settingInfo) {
   if (!tunes.length) throw new Error('Could not parse this ABC notation.');
   const tune = tunes[0];
   const { events, keySignature } = extractEvents(tune);
+  const meter = tune.getMeterFraction ? tune.getMeterFraction() : null;
   return {
     events,
     keySignature,
+    // Real notation always states a meter; the staff renderer draws this
+    // once at the head of the first system.
+    timeSignature: meter && meter.num && meter.den ? { num: meter.num, den: meter.den } : null,
     // beatLength is a fraction-of-whole-note, e.g. 0.25 for a 4/4 reel's
     // quarter-note beat, 0.375 for a 6/8 jig's dotted-quarter beat. BPM is
     // already expressed in that same beat unit (abcjs converts a Q: field

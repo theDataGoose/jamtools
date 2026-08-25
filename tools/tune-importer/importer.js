@@ -299,7 +299,7 @@ function convertSetting(tune, settingIndex) {
     setStatus(`Couldn't parse this tune's notation: ${err.message}`, true);
     return;
   }
-  const { events, beatLength, suggestedBpm, keySignature } = parsed;
+  const { events, beatLength, suggestedBpm, keySignature, timeSignature } = parsed;
   const instrument = instrumentById(instrumentSelect.value);
 
   const noteMidis = events.filter((e) => e.type === 'note').map((e) => e.midi);
@@ -344,7 +344,7 @@ function convertSetting(tune, settingIndex) {
   const displayScale = computeDisplayScale(tabOutput);
   const rendered =
     notationSelect.value === 'staff'
-      ? renderWrappedPitchedStaffSVG(tabEvents, beatLength, maxRowWidth, keySignature)
+      ? renderWrappedPitchedStaffSVG(tabEvents, beatLength, maxRowWidth, keySignature, timeSignature)
       : renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth, true, instrument.strings.length);
 
   // zoom (not a transform) so the shrink actually reduces the space this
