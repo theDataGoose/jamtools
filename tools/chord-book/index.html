@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chord Book — Jam Tools</title>
+<link rel="stylesheet" href="../../css/shell.css" />
+<link rel="stylesheet" href="chordbook.css" />
+</head>
+<body>
+<header class="shell-header">
+  <a href="../../index.html">&larr; Jam Tools</a>
+  <h1>Chord Book</h1>
+</header>
+<main>
+  <div class="view-tabs" role="tablist">
+    <button type="button" class="view-tab" id="tab-find" role="tab" data-view="find">Find chords</button>
+    <button type="button" class="view-tab" id="tab-sets" role="tab" data-view="sets">My chord sets <span id="sets-count" class="tab-count"></span></button>
+  </div>
+
+  <!-- Find ------------------------------------------------------------- -->
+  <section id="view-find">
+    <div class="search-panel">
+      <div class="search-row">
+        <input id="chord-search" type="search" placeholder="Search a chord: G, Am7, B♭maj7, D/F♯…" autocomplete="off" spellcheck="false" />
+        <select id="instrument-select" aria-label="Instrument">
+          <option value="mandolin">Mandolin</option>
+          <option value="guitar">Guitar</option>
+        </select>
+      </div>
+      <div id="root-chips" class="chip-row" aria-label="Root"></div>
+      <div id="quality-chips" class="chip-row chip-row-quality" aria-label="Chord type"></div>
+    </div>
+
+    <div id="chord-header" class="chord-header">
+      <div>
+        <h2 id="chord-name"></h2>
+        <p id="chord-info" class="chord-info"></p>
+      </div>
+      <label class="save-target">
+        <span>Save to</span>
+        <select id="target-set-select"></select>
+      </label>
+    </div>
+    <p id="search-status" class="status" hidden></p>
+    <div id="voicing-grid" class="chord-grid"></div>
+  </section>
+
+  <!-- Sets ------------------------------------------------------------- -->
+  <section id="view-sets" hidden>
+    <form id="create-set-form" class="create-set-form">
+      <input id="new-set-name" type="text" placeholder="New set name, e.g. Key of G session" maxlength="60" />
+      <button type="submit">Create set</button>
+    </form>
+    <p id="sets-empty" class="empty-message" hidden>No chord sets yet. Create one above, then use <strong>+ Save</strong> on any chord in <em>Find chords</em>.</p>
+    <div id="sets-list" class="sets-list"></div>
+  </section>
+</main>
+<script type="module" src="chordbook.js"></script>
+</body>
+</html>

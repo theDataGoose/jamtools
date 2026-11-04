@@ -40,6 +40,18 @@ Extending into higher positions (where a pitch has multiple valid
 fingerings) is a natural next step but needs a policy for which position to
 show - not built yet.
 
+## Chord Book
+
+Type any chord (`G`, `Am7`, `Bbmaj7`, `F#m7b5`, `Edim7`, `D/F#`) or tap a
+root + chord type to see playable voicings for mandolin or guitar, spread
+up the neck from open position. Click a diagram to hear it strummed.
+
+Voicings are generated from the fretboard (`js/core/chords.js`), not typed
+in by hand, so every root and chord type works on both instruments. Use
+**+ Save** to collect voicings into named chord sets (stored in
+`localStorage`, see `js/core/chordsets.js`), then open *My chord sets* to
+reorder, play through, or jump back to a chord's other voicings.
+
 ## Adding a new tool
 
 1. Create `tools/<name>/` with its own `index.html`/`css`/`js`.

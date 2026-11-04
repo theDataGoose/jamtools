@@ -177,3 +177,15 @@ export function playNote(midi, seconds = 1.2) {
   const ctx = ensureContext();
   scheduleNote(ctx, midi, ctx.currentTime + 0.03, seconds);
 }
+
+// One-shot strummed chord for the Chord Book: each string a few
+// milliseconds after the last (low to high, like a downstroke), all
+// ringing together rather than cutting each other off.
+export function playChord(midis, { strumGap = 0.035, seconds = 1.8 } = {}) {
+  stopAll();
+  const ctx = ensureContext();
+  const start = ctx.currentTime + 0.03;
+  midis
+    .filter((m) => m != null)
+    .forEach((midi, i) => scheduleNote(ctx, midi, start + i * strumGap, seconds - i * strumGap));
+}

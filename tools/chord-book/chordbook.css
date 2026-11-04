@@ -1,0 +1,220 @@
+main { max-width: 860px; }
+
+button { font: inherit; color: inherit; }
+
+.view-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+
+.view-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 14px;
+  margin-bottom: -1px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.view-tab.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.tab-count { color: var(--muted); font-weight: 400; }
+
+/* Search ------------------------------------------------------------------ */
+
+.search-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.search-row { display: flex; gap: 8px; }
+
+.search-row input,
+.create-set-form input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.05rem;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.search-row select { font-size: 0.95rem; padding: 6px 8px; }
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chip {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  min-width: 36px;
+}
+
+.chip:hover { border-color: var(--accent); }
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.chip-row-quality .chip { font-size: 0.82rem; padding: 3px 9px; }
+
+.chord-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.chord-header h2 { margin: 0; font-size: 1.6rem; }
+.chord-info { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+.save-target {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.save-target select { font-size: 0.9rem; padding: 5px 6px; max-width: 240px; }
+
+.status { color: var(--muted); }
+
+/* Chord cards ---------------------------------------------------------------- */
+
+.chord-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.chord-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.card-title { font-weight: 700; font-size: 1.05rem; }
+
+.badge {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+  vertical-align: middle;
+}
+
+.diagram-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.diagram-btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+.card-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.card-frets { font-family: ui-monospace, Menlo, monospace; }
+
+.card-actions { display: flex; gap: 4px; margin-top: 2px; }
+
+.card-actions button {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.card-actions button:hover:not(:disabled) { border-color: var(--accent); }
+.card-actions button:disabled { opacity: 0.35; cursor: default; }
+.card-actions .save-btn.saved { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.danger:hover { color: #c0463a; border-color: #c0463a !important; }
+
+/* Diagram SVG (from core/chords.js) -------------------------------------- */
+
+.chord-string { stroke: var(--ink); stroke-width: 1.2; opacity: 0.7; }
+.chord-fret { stroke: var(--ink); stroke-width: 1; opacity: 0.45; }
+.chord-nut { stroke: var(--ink); stroke-width: 4; }
+.chord-dot { fill: var(--ink); }
+.chord-barre { fill: var(--ink); }
+.chord-open { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.chord-marker { fill: var(--muted); font-size: 15px; }
+.chord-basefret { fill: var(--muted); font-size: 11px; font-weight: 600; }
+.chord-tone { fill: var(--muted); font-size: 10.5px; }
+
+/* Sets ------------------------------------------------------------------- */
+
+.create-set-form { display: flex; gap: 8px; margin-bottom: 18px; }
+
+.create-set-form button {
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.empty-message { color: var(--muted); font-size: 0.92rem; }
+
+.set-panel { margin-bottom: 28px; }
+
+.set-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.set-header h2 { margin: 0; font-size: 1.15rem; }
+.set-count { color: var(--muted); font-size: 0.85rem; }
+.set-header-actions { margin-left: auto; display: flex; gap: 10px; }
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.link-btn:hover { color: var(--accent); }
+.link-btn.danger:hover { color: #c0463a; }
+
+@media (max-width: 480px) {
+  .chord-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+  .chord-header h2 { font-size: 1.35rem; }
+  .set-header-actions { margin-left: 0; width: 100%; }
+}
