@@ -139,13 +139,19 @@ function openMidis(instrument) {
 }
 
 // A fret array uses null for a muted string.
+// A barre cannot cross an open string. The score and the diagram must
+// agree on which repeated frets can be held with a single finger.
+function barreAt(frets, fret) {
+  if (!fret) return null;
+  const first = frets.indexOf(fret), last = frets.lastIndexOf(fret);
+  if (first === last || frets.slice(first, last).some(f => f == null || f < fret)) return null;
+  return { first, last, count: frets.filter(f => f === fret).length };
+}
+
 function fingerCount(frets) {
-  const fretted = frets.filter((f) => f != null && f > 0);
-  if (fretted.length === 0) return 0;
-  const lowest = Math.min(...fretted);
-  const atLowest = fretted.filter((f) => f === lowest).length;
-  // Several strings at the lowest fret can be covered by one barring finger.
-  return fretted.length - (atLowest > 1 ? atLowest - 1 : 0);
+  const fretted = frets.filter(f => f > 0);
+  const barre = barreAt(frets, Math.min(...fretted));
+  return fretted.length - (barre ? barre.count - 1 : 0);
 }
 
 function scoreVoicing(frets, midis, rootPc, bassPc, allPcs, limits) {
@@ -320,17 +326,11 @@ export function renderChordDiagramSVG(frets, { toneLabels = null, numStrings = f
 
   // Barre: several strings at the lowest fretted fret, with nothing lower
   // (and no open strings) between them, drawn as one bar.
-  if (fretted.length >= 2) {
-    const idx = frets.map((f, i) => (f === minF ? i : -1)).filter((i) => i >= 0);
-    if (idx.length >= 2) {
-      const first = idx[0];
-      const last = idx[idx.length - 1];
-      const between = frets.slice(first, last + 1);
-      if (between.every((f) => f != null && f >= minF)) {
-        const y = top + (minF - startFret + 0.5) * fretGap;
-        parts.push(`<rect class="chord-barre" x="${left + first * stringGap - 7}" y="${y - 7}" width="${(last - first) * stringGap + 14}" height="14" rx="7" />`);
-      }
-    }
+  const barre = barreAt(frets, minF);
+  if (barre) {
+    const { first, last } = barre;
+    const y = top + (minF - startFret + 0.5) * fretGap;
+    parts.push(`<rect class="chord-barre" x="${left + first * stringGap - 7}" y="${y - 7}" width="${(last - first) * stringGap + 14}" height="14" rx="7" />`);
   }
 
   frets.forEach((f, s) => {

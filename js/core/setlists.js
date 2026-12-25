@@ -3,28 +3,30 @@
 // up later instead of re-searching thesession.org every time. Like every
 // other tool's persisted settings, this lives entirely in localStorage -
 // there's no backend to talk to.
+import { loadCollection, saveCollection, generateId } from './storage.js';
+
 const STORAGE_KEY = 'mandolin.setLists';
 
 function loadAll() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return []; // corrupted/unavailable storage - fail open rather than crash the page
+  const lists = loadCollection(STORAGE_KEY);
+  // Stable even when the migration can't be persisted right away.
+  let migrated = false;
+  for (const list of lists) {
+    list.tunes.forEach((t, i) => {
+      if (!t.entryId) {
+        t.entryId = 'legacy-' + i;
+        migrated = true;
+      }
+    });
   }
+  if (migrated) {
+    try { saveAll(lists); } catch { /* IDs remain usable in read-only mode. */ }
+  }
+  return lists;
 }
 
-function saveAll(lists) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(lists));
-  } catch {
-    // localStorage full or unavailable - not critical, just skip persisting this time.
-  }
-}
-
-function generateId() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+function saveAll(items) {
+  saveCollection(STORAGE_KEY, items);
 }
 
 export function getSetLists() {
@@ -35,9 +37,10 @@ export function getSetList(id) {
   return loadAll().find((list) => list.id === id) || null;
 }
 
-export function createSetList(name) {
+export function createSetList(name, firstTune = null) {
   const lists = loadAll();
   const list = { id: generateId(), name, tunes: [] };
+  if (firstTune) list.tunes.push({ ...firstTune, entryId: generateId(), addedAt: Date.now() });
   lists.push(list);
   saveAll(lists);
   return list;
@@ -46,7 +49,7 @@ export function createSetList(name) {
 export function renameSetList(id, name) {
   const lists = loadAll();
   const list = lists.find((l) => l.id === id);
-  if (!list) return;
+  if (!list) throw new Error('This set list no longer exists.');
   list.name = name;
   saveAll(lists);
 }
@@ -62,15 +65,15 @@ export function deleteSetList(id) {
 export function addTuneToSetList(listId, tuneRef) {
   const lists = loadAll();
   const list = lists.find((l) => l.id === listId);
-  if (!list) return;
-  list.tunes.push({ ...tuneRef, addedAt: Date.now() });
+  if (!list) throw new Error('This set list no longer exists.');
+  list.tunes.push({ ...tuneRef, entryId: generateId(), addedAt: Date.now() });
   saveAll(lists);
 }
 
 export function removeTuneFromSetList(listId, index) {
   const lists = loadAll();
   const list = lists.find((l) => l.id === listId);
-  if (!list) return;
+  if (!list) throw new Error('This set list no longer exists.');
   list.tunes.splice(index, 1);
   saveAll(lists);
 }
@@ -81,7 +84,7 @@ export function removeTuneFromSetList(listId, index) {
 export function moveTuneInSetList(listId, index, direction) {
   const lists = loadAll();
   const list = lists.find((l) => l.id === listId);
-  if (!list) return;
+  if (!list) throw new Error('This set list no longer exists.');
   const target = index + direction;
   if (target < 0 || target >= list.tunes.length) return;
   [list.tunes[index], list.tunes[target]] = [list.tunes[target], list.tunes[index]];

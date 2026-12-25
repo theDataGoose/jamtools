@@ -116,9 +116,9 @@ function buildScaleSteps(scaleType, numOctaves) {
 // always start on the open A string when a lower A is reachable on the G
 // string. `core/fretboard.js`'s position-picker handles turning whatever
 // comes out of this into fret positions.
-export function scaleMidiSequence(tonic, scaleType, { numOctaves = 1, lowest = true } = {}) {
+export function scaleMidiSequence(tonic, scaleType, { numOctaves = 1, lowest = true, floor = 55 } = {}) {
   const tonicMidi = lowest
-    ? lowestOccurrence(pitchClass(tonic.letter, tonic.accidental))
+    ? lowestOccurrence(pitchClass(tonic.letter, tonic.accidental), floor)
     : midiNumber(tonic.letter, tonic.accidental, 4);
   const steps = buildScaleSteps(scaleType, numOctaves);
   const up = steps.map((s) => tonicMidi + s.interval);
@@ -147,9 +147,9 @@ function spellDegree(tonicLetter, degreeIndex, targetPc) {
 // { midi, letter, accidental, octave } for staff notation. Chromatic has no
 // clean 7-letter diatonic cycle, so it falls back to notes.js's standard
 // sharp spelling instead of trying to force one.
-export function scaleNoteSequence(tonic, scaleType, { numOctaves = 1, lowest = true } = {}) {
+export function scaleNoteSequence(tonic, scaleType, { numOctaves = 1, lowest = true, floor = 55 } = {}) {
   const tonicPc = pitchClass(tonic.letter, tonic.accidental);
-  const tonicMidi = lowest ? lowestOccurrence(tonicPc) : midiNumber(tonic.letter, tonic.accidental, 4);
+  const tonicMidi = lowest ? lowestOccurrence(tonicPc, floor) : midiNumber(tonic.letter, tonic.accidental, 4);
   const isChromatic = scaleType.intervals.length === 12;
   const steps = buildScaleSteps(scaleType, numOctaves);
 
@@ -161,7 +161,7 @@ export function scaleNoteSequence(tonic, scaleType, { numOctaves = 1, lowest = t
     }
     const targetPc = (((tonicPc + step.interval) % 12) + 12) % 12;
     const { letter, accidental } = spellDegree(tonic.letter, step.degreeIndex, targetPc);
-    const octave = (midi - targetPc) / 12 - 1;
+    const octave = (midi - midiNumber(letter, accidental, 0)) / 12;
     return { midi, letter, accidental, octave };
   }
 

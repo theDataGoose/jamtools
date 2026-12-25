@@ -4,8 +4,7 @@
 //
 // v1 scope: first voice only, and only the top pitch of any chord - session
 // tunes are overwhelmingly single-melody-line anyway. Ornaments/decorations
-// (rolls, cuts, etc.) and ties are read but not specially rendered; ties are
-// exposed as tieStart/tieEnd flags for a future pass to draw sustain marks.
+// (rolls, cuts, etc.) are omitted. Keep ties for playback and engraving.
 import { LETTERS, midiNumber } from './notes.js';
 
 function accidentalSymbol(acc) {
@@ -13,6 +12,7 @@ function accidentalSymbol(acc) {
   if (acc === 'flat') return 'b';
   if (acc === 'dblsharp') return '##';
   if (acc === 'dblflat') return 'bb';
+  if (acc === 'natural') return 'natural';
   return '';
 }
 
@@ -21,95 +21,67 @@ function letterOctaveFromDiatonicStep(step) {
   return { letter: LETTERS[letterIndex], octave: 4 + Math.floor(step / 7) };
 }
 
-export function extractEvents(tune) {
-  const firstStaff = tune.lines.find((l) => l.staff)?.staff[0];
-  const keyAccidentals = new Map();
-  for (const a of firstStaff?.key?.accidentals || []) {
-    keyAccidentals.set(a.note.toUpperCase(), a.acc);
-  }
-  // For a renderer to draw a proper key signature (the sharps/flats drawn
-  // once, right after the clef), rather than only per-note accidentals.
-  const keySignature = [...keyAccidentals.entries()].map(([letter, acc]) => ({
-    letter,
-    accidental: accidentalSymbol(acc),
-  }));
+function signature(key) {
+  return (key?.accidentals || []).filter(a => a.acc !== 'natural')
+    .map(a => ({ letter: a.note.toUpperCase(), accidental: accidentalSymbol(a.acc) }));
+}
 
+export function extractEvents(tune) {
   const events = [];
-  let measureOverrides = new Map();
-  let activeTripletMultiplier = 1;
+  const keySignature = signature(tune.lines.find(l => l.staff)?.staff[0]?.key);
+  let activeKey = keySignature;
+  const overrides = new Map();
+  let multiplier = 1;
+  let part = null;
+  let tied = null;
+  function changeKey(key) {
+    const next = signature(key);
+    if (JSON.stringify(next) !== JSON.stringify(activeKey)) {
+      activeKey = next;
+      overrides.clear();
+    }
+  }
 
   for (const line of tune.lines) {
-    if (!line.staff) continue;
-    for (const staff of line.staff) {
-      const voice = staff.voices?.[0] || [];
-      for (const el of voice) {
-        if (el.el_type === 'bar') {
-          measureOverrides = new Map();
-          events.push({
-            type: 'bar',
-            barType: el.type,
-            startEnding: el.startEnding || null,
-          });
-        } else if (el.el_type === 'note') {
-          // abcjs only puts tripletMultiplier on a triplet's first note, so
-          // track it across the group - lets the rhythm-glyph row show the
-          // *written* note value (e.g. eighth) rather than the shorter
-          // *sounding* duration a triplet actually plays for.
-          if (el.startTriplet) activeTripletMultiplier = el.tripletMultiplier || 1;
-          const notatedDuration = el.duration / activeTripletMultiplier;
-          if (el.endTriplet) activeTripletMultiplier = 1;
-
-          if (el.rest || !el.pitches?.length) {
-            events.push({ type: 'rest', duration: el.duration, notatedDuration });
-            continue;
-          }
-          const p = el.pitches[0];
-          const { letter, octave } = letterOctaveFromDiatonicStep(p.pitch);
-          const posKey = `${letter}${octave}`;
-
-          // Two different things share the name "accidental" here: the
-          // pitch that actually sounds (soundingAcc - has to account for the
-          // key signature even when nothing is written on this particular
-          // note) vs. what a renderer should draw a glyph for (displayAcc -
-          // only when the ABC source explicitly wrote one). Conflating them
-          // was why every key-signature-implied note got a redundant inline
-          // "#"/"b" even once a proper key signature is drawn once at the
-          // clef; only an explicit accidental (a real deviation, or a
-          // courtesy restatement the transcriber chose to include) should
-          // get a glyph of its own.
-          let soundingAcc;
-          let displayAcc = '';
-          if (p.accidental) {
-            soundingAcc = accidentalSymbol(p.accidental);
-            displayAcc = soundingAcc;
-            measureOverrides.set(posKey, soundingAcc);
-          } else if (measureOverrides.has(posKey)) {
-            soundingAcc = measureOverrides.get(posKey);
-          } else if (keyAccidentals.has(letter)) {
-            soundingAcc = accidentalSymbol(keyAccidentals.get(letter));
-          } else {
-            soundingAcc = '';
-          }
-
-          events.push({
-            type: 'note',
-            letter,
-            accidental: displayAcc,
-            octave,
-            midi: midiNumber(letter, soundingAcc, octave),
-            duration: el.duration,
-            notatedDuration,
-            tieStart: !!p.startTie,
-            tieEnd: !!p.endTie,
-            // abcjs already works out beam grouping from the ABC source's
-            // own note-spacing - reusing that instead of re-deriving
-            // meter-aware beat groups ourselves means beamed groups always
-            // match what the original transcriber intended.
-            startBeam: !!el.startBeam,
-            endBeam: !!el.endBeam,
-          });
-        }
+    const staff = line.staff?.[0];
+    if (!staff) continue;
+    if (staff.key) changeKey(staff.key);
+    for (const el of staff.voices?.[0] || []) {
+      if (el.el_type === 'part') part = el.title?.trim();
+      if (el.el_type === 'key') changeKey(el);
+      if (el.el_type === 'bar') {
+        overrides.clear();
+        events.push({ type: 'bar', barType: el.type, startEnding: el.startEnding || null });
       }
+      if (el.el_type !== 'note') continue;
+      // parseOnly supplies written values. Apply the ratio to every member,
+      // including rests, through the final note of the tuplet.
+      if (el.startTriplet) multiplier = el.tripletMultiplier || 1;
+      const rhythm = {
+        duration: el.duration * multiplier, notatedDuration: el.duration,
+        tuplet: el.startTriplet, endTuplet: el.endTriplet,
+        part, keySignature: activeKey,
+      };
+      part = null;
+      if (el.endTriplet) multiplier = 1;
+      if (el.rest || !el.pitches?.length) {
+        events.push({ type: 'rest', ...rhythm });
+        tied = null;
+        continue;
+      }
+
+      const pitches = el.pitches.map(p => {
+        const { letter, octave } = letterOctaveFromDiatonicStep(p.pitch);
+        const accidental = accidentalSymbol(p.accidental);
+        if (accidental) overrides.set(p.pitch, accidental);
+        const sounding = overrides.get(p.pitch) ?? activeKey.find(a => a.letter === letter)?.accidental;
+        const midi = p.endTie && tied?.pitch === p.pitch && !accidental
+          ? tied.midi : midiNumber(letter, sounding, octave);
+        return { pitch: p.pitch, letter, octave, accidental, midi, tieStart: !!p.startTie, tieEnd: !!p.endTie };
+      });
+      const top = pitches.reduce((a, b) => a.midi >= b.midi ? a : b);
+      tied = top.tieStart ? top : null;
+      events.push({ type: 'note', ...rhythm, ...top, startBeam: !!el.startBeam, endBeam: !!el.endBeam });
     }
   }
   return { events, keySignature };
@@ -140,7 +112,7 @@ const METER_BY_TYPE = {
 function buildFullAbc(abcBody, { key, type } = {}) {
   const meterLines = METER_BY_TYPE[type] || 'M:4/4\nL:1/8';
   const keyLine = `K:${key || 'C'}`;
-  const body = abcBody.replace(/!/g, '\n');
+  const body = abcBody.replace(/!/g, '\n').replace(/\n+/g, '\n').trim();
   return `X:1\n${meterLines}\n${keyLine}\n${body}`;
 }
 

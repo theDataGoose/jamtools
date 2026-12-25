@@ -21,7 +21,7 @@ export function pitchClass(letter, accidental) {
 }
 
 export function midiNumber(letter, accidental, octave) {
-  return pitchClass(letter, accidental) + 12 * (octave + 1);
+  return LETTER_SEMITONE[letter] + accidentalOffset(accidental) + 12 * (octave + 1);
 }
 
 // Diatonic staff position: increments by 1 per natural letter step, ignoring

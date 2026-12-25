@@ -1,3 +1,5 @@
+import { reportSaveErrors } from '../../js/core/storage.js';
+import { keyName } from '../../js/core/session.js';
 import {
   getSetLists,
   getSetList,
@@ -21,6 +23,7 @@ const deleteListBtn = document.getElementById('delete-list-btn');
 const detailEmptyMessage = document.getElementById('detail-empty-message');
 const tuneList = document.getElementById('tune-list');
 
+const edit = reportSaveErrors(document.querySelector('main'));
 let currentListId = null;
 
 function escapeHtml(s) {
@@ -33,7 +36,7 @@ function renderListOfLists() {
   listsGrid.innerHTML = lists
     .map(
       (list) => `
-      <li class="list-tile" data-list-id="${list.id}">
+      <li class="list-tile" data-list-id="${escapeHtml(list.id)}">
         <button type="button" class="list-tile-btn" data-action="open">
           <h2>${escapeHtml(list.name)}</h2>
           <p>${list.tunes.length} tune${list.tunes.length === 1 ? '' : 's'}</p>
@@ -46,6 +49,7 @@ function renderListOfLists() {
 
 function showListOfLists() {
   currentListId = null;
+  history.replaceState(null, '', location.pathname);
   listDetailView.hidden = true;
   listOfListsView.hidden = false;
   renderListOfLists();
@@ -54,12 +58,14 @@ function showListOfLists() {
 function tuneRowHtml(tune, index, total) {
   // listId lets Tune Importer show a "next/previous in this set" navigator
   // instead of just opening a single tune with no session context.
-  const importerUrl = `../tune-importer/index.html?tuneId=${tune.tuneId}&settingId=${tune.settingId}&listId=${currentListId}`;
+  const importerUrl = '../tune-importer/index.html?' + new URLSearchParams({
+    tuneId: tune.tuneId, settingId: tune.settingId, listId: currentListId, entryId: tune.entryId,
+  });
   return `
     <li class="tune-row" data-index="${index}">
       <div class="tune-row-info">
         <a href="${importerUrl}">${escapeHtml(tune.tuneName)} (${escapeHtml(tune.tuneType)})</a>
-        <span class="tune-row-meta">${escapeHtml(tune.settingKey)}</span>
+        <span class="tune-row-meta">${escapeHtml(keyName(tune.settingKey))}</span>
       </div>
       <div class="tune-row-actions">
         <button type="button" data-action="up" ${index === 0 ? 'disabled' : ''} title="Move up">&#9650;</button>
@@ -82,21 +88,22 @@ function renderListDetail() {
 
 function showListDetail(id) {
   currentListId = id;
+  history.replaceState(null, '', '?listId=' + encodeURIComponent(id));
   listOfListsView.hidden = true;
   listDetailView.hidden = false;
   renderListDetail();
 }
 
-createListForm.addEventListener('submit', (e) => {
+createListForm.addEventListener('submit', edit((e) => {
   e.preventDefault();
   const name = newListNameInput.value.trim();
   if (!name) return;
   const list = createSetList(name);
   newListNameInput.value = '';
   showListDetail(list.id);
-});
+}));
 
-listsGrid.addEventListener('click', (e) => {
+listsGrid.addEventListener('click', edit((e) => {
   const button = e.target.closest('button');
   if (!button) return;
   const li = button.closest('.list-tile');
@@ -110,35 +117,37 @@ listsGrid.addEventListener('click', (e) => {
       renderListOfLists();
     }
   }
-});
+}));
 
 backToListsBtn.addEventListener('click', showListOfLists);
 
-detailNameInput.addEventListener('change', () => {
+detailNameInput.addEventListener('change', edit(() => {
   const name = detailNameInput.value.trim();
   if (name) renameSetList(currentListId, name);
   else detailNameInput.value = getSetList(currentListId)?.name || '';
-});
+}));
 
-deleteListBtn.addEventListener('click', () => {
+deleteListBtn.addEventListener('click', edit(() => {
   const list = getSetList(currentListId);
   if (!list) return;
   if (confirm(`Delete "${list.name}"? This can't be undone.`)) {
     deleteSetList(currentListId);
     showListOfLists();
   }
-});
+}));
 
-tuneList.addEventListener('click', (e) => {
+tuneList.addEventListener('click', edit((e) => {
   const button = e.target.closest('button');
   if (!button) return;
   const index = Number(button.closest('.tune-row').dataset.index);
   const action = button.dataset.action;
   if (action === 'up') moveTuneInSetList(currentListId, index, -1);
   else if (action === 'down') moveTuneInSetList(currentListId, index, 1);
-  else if (action === 'remove') removeTuneFromSetList(currentListId, index);
+  else if (action === 'remove' && confirm('Remove this tune from the set list?')) {
+    removeTuneFromSetList(currentListId, index);
+  }
   renderListDetail();
-});
+}));
 
 // Deep link from Tune Importer's "Add to Set List" - jump straight into a
 // list's detail view instead of the list-of-lists view, e.g.

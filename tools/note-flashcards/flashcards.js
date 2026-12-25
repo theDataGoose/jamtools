@@ -1,3 +1,4 @@
+import { read, write } from '../../js/core/storage.js';
 import { KEYS, keyById } from '../../js/core/keys.js';
 import { buildPoolForKey, instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
 import { renderStaffSVG, renderTabSVG, labelFor } from '../../js/core/notation.js';
@@ -8,6 +9,7 @@ const STORAGE_TIMING = 'mandolin.flashcards.timing';
 const instrumentSelect = document.getElementById('instrument-select');
 const keySelect = document.getElementById('key-select');
 const timingInputs = document.querySelectorAll('input[name="timing"]');
+const card = document.querySelector('.flashcard');
 const cardInner = document.getElementById('card-inner');
 const frontContainer = document.getElementById('card-front-content');
 const backContainer = document.getElementById('card-back-content');
@@ -44,11 +46,12 @@ function pickNote() {
 function showQuestion() {
   clearTimeout(timerId);
   phase = 'question';
+  card.setAttribute('aria-label', 'Reveal answer');
   currentNote = pickNote();
   lastNote = currentNote;
   frontContainer.innerHTML = renderStaffSVG(currentNote);
   cardInner.classList.remove('flipped');
-  promptEl.textContent = 'Click the card, or press Space';
+  promptEl.textContent = 'Tap the card, or press Space';
 
   const timing = getTiming();
   if (timing !== 'click') {
@@ -60,10 +63,11 @@ function flipToAnswer() {
   if (phase !== 'question') return;
   clearTimeout(timerId);
   phase = 'answer';
+  card.setAttribute('aria-label', 'Next card');
   backContainer.innerHTML = renderTabSVG(currentNote, currentInstrument.strings.length);
   noteNameEl.textContent = labelFor(currentNote);
   cardInner.classList.add('flipped');
-  promptEl.textContent = 'Click the card for the next note';
+  promptEl.textContent = 'Tap the card for the next note';
 }
 
 function handleAdvance() {
@@ -82,15 +86,15 @@ function rebuildPool() {
 }
 
 function restoreSettings() {
-  const savedInstrumentId = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+  const savedInstrumentId = read(INSTRUMENT_STORAGE_KEY);
   if (savedInstrumentId && instrumentById(savedInstrumentId).id === savedInstrumentId) {
     instrumentSelect.value = savedInstrumentId;
   }
-  const savedKeyId = localStorage.getItem(STORAGE_KEY_ID);
+  const savedKeyId = read(STORAGE_KEY_ID);
   if (savedKeyId && keyById(savedKeyId).id === savedKeyId) {
     keySelect.value = savedKeyId;
   }
-  const savedTiming = localStorage.getItem(STORAGE_TIMING);
+  const savedTiming = read(STORAGE_TIMING);
   if (savedTiming) {
     const match = document.querySelector(`input[name="timing"][value="${savedTiming}"]`);
     if (match) match.checked = true;
@@ -98,18 +102,18 @@ function restoreSettings() {
 }
 
 instrumentSelect.addEventListener('change', () => {
-  localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
+  write(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
   rebuildPool();
 });
 
 keySelect.addEventListener('change', () => {
-  localStorage.setItem(STORAGE_KEY_ID, keySelect.value);
+  write(STORAGE_KEY_ID, keySelect.value);
   rebuildPool();
 });
 
 for (const input of timingInputs) {
   input.addEventListener('change', () => {
-    localStorage.setItem(STORAGE_TIMING, getTiming());
+    write(STORAGE_TIMING, getTiming());
     if (phase === 'question') {
       clearTimeout(timerId);
       const timing = getTiming();
@@ -120,8 +124,9 @@ for (const input of timingInputs) {
   });
 }
 
-cardInner.addEventListener('click', handleAdvance);
+card.addEventListener('click', handleAdvance);
 document.addEventListener('keydown', (e) => {
+  if (e.target !== document.body || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault();
     handleAdvance();

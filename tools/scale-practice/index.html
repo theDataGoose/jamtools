@@ -12,10 +12,8 @@
   <a href="../../index.html">&larr; Jam Tools</a>
   <h1>Scale Practice</h1>
 </header>
-<main>
-  <p class="intro">Pick a tonic, a scale type, and how many octaves, then work through it ascending then descending - starting as low on the neck as that tonic allows.</p>
-
-  <div class="settings-panel-block">
+<main class="scale-main">
+  <div class="settings-panel-block scale-settings">
     <label class="setting">
       <span>Instrument</span>
       <select id="instrument-select">
@@ -48,23 +46,25 @@
     </label>
   </div>
 
+  <p id="range-info" class="status" role="status"></p>
+  <div id="tab-output"></div>
   <div id="playback-panel" class="playback-panel">
-    <div class="playback-controls">
-      <button id="play-btn" type="button">&#9654; Play</button>
-      <button id="restart-btn" type="button" title="Back to start">&#9198;</button>
-      <label class="setting bpm-setting">
-        <span>Tempo (BPM)</span>
-        <input id="bpm-input" type="number" min="20" max="300" step="1" value="80" />
-      </label>
-      <label class="setting sound-toggle">
-        <input id="sound-toggle" type="checkbox" checked />
-        <span>Sound</span>
-      </label>
+    <div class="toggles">
+      <label><input id="loop-toggle" type="checkbox" />Loop</label>
+      <label><input id="count-toggle" type="checkbox" />Count-in</label>
+      <label><input id="sound-toggle" type="checkbox" checked />Sound</label>
+    </div>
+    <div class="transport">
+      <div class="tempo">
+        <button id="slower" type="button" aria-label="5 BPM slower">−</button>
+        <label><input id="bpm-input" type="number" inputmode="numeric" min="20" max="300" step="1" value="80" aria-label="Tempo in beats per minute" /><span>BPM</span></label>
+        <button id="faster" type="button" aria-label="5 BPM faster">+</button>
+      </div>
+      <button id="restart-btn" type="button" aria-label="Back to start">⏮</button>
+      <button id="play-btn" type="button">▶ Play</button>
     </div>
   </div>
-
-  <div id="tab-output" class="tab-output"></div>
 </main>
-<script type="module" src="scale.js"></script>
+<script src="../../js/start.js" data-module="scale.js"></script>
 </body>
 </html>

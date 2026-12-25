@@ -19,7 +19,8 @@
 // left unjustified (its staff lines stop at the last barline), which is
 // also what engravers do - stretching a half-empty last line looks worse
 // than ending it honestly.
-import { staffStep, noteLabel } from './notes.js';
+import { measureForm, performanceTimeline } from './form.js';
+import { staffStep, noteLabel, midiNumber } from './notes.js';
 
 // ---------------------------------------------------------------------------
 // Shared geometry
@@ -82,7 +83,7 @@ function clefGlyph(x, bottomLineY) {
 }
 
 function accidentalGlyph(symbol, x, y) {
-  const glyph = symbol === '#' ? '&#9839;' : symbol === 'b' ? '&#9837;' : '&#9838;';
+  const glyph = ({ '#': '♯', 'b': '♭', '##': '𝄪', 'bb': '𝄫' })[symbol] || '♮';
   return `<text x="${x}" y="${y + 0.42 * SP}" class="accidental-glyph">${glyph}</text>`;
 }
 
@@ -104,7 +105,7 @@ function renderKeySignature(keySignature, startX, bottomLineY) {
     const diffs = acc.accidental === '#' ? SHARP_KEY_DIFFS : FLAT_KEY_DIFFS;
     const diff = diffs[acc.letter];
     if (diff == null) return;
-    s += accidentalGlyph(acc.accidental, startX + i * KEY_SIG_STEP, bottomLineY - diff * HALF_SP);
+    s += accidentalGlyph(acc.cancel ? 'natural' : acc.accidental, startX + i * KEY_SIG_STEP, bottomLineY - diff * HALF_SP);
   });
   return s;
 }
@@ -227,11 +228,6 @@ function widthForDuration(duration) {
   return Math.max(MIN_NOTE_WIDTH, BASE_NOTE_WIDTH * Math.sqrt(ratio));
 }
 
-function barWidth(barType) {
-  if (barType === 'bar_thin') return 0.9 * SP;
-  return 1.5 * SP;
-}
-
 // How much room a bar line's own glyph actually occupies, as opposed to the
 // spacing allotted around it mid-measure. A system has to *end* on its
 // closing bar line - leaving the usual trailing gap there would run the
@@ -244,110 +240,40 @@ function barClosingWidth(barType) {
   return 0.42 * SP;
 }
 
-function isFlexible(ev) {
-  return ev.kind === 'note' || ev.kind === 'rest';
-}
-
-function naturalWidthOf(ev) {
-  return ev.kind === 'bar' ? barWidth(ev.barType) : widthForDuration(ev.duration);
-}
-
-// Groups a flat event stream into whole measures (each ending at its
-// closing bar line), then greedily packs whole measures into rows. Real
-// notation always breaks at a barline, never mid-measure, so a measure that
-// would overflow starts the next row instead of splitting. A single measure
-// too wide for a row on its own still gets its own row rather than being
-// clipped.
-//
-// Event streams with no bar lines at all - Scale Practice's exercises, which
-// have no concept of a measure - fall back to breaking wherever fits.
-// Treating the whole sequence as one indivisible "measure" (as this used to)
-// meant a multi-octave scale could never wrap onto a second row at any width.
-function packRows(events, availableWidth, firstRowStartX, laterRowStartX) {
-  const hasBars = events.some((ev) => ev.kind === 'bar');
-  const groups = [];
-
-  if (hasBars) {
-    let current = [];
-    for (const ev of events) {
-      current.push(ev);
-      if (ev.kind === 'bar') {
-        groups.push(current);
-        current = [];
-      }
-    }
-    if (current.length) groups.push(current);
-  } else {
-    for (const ev of events) groups.push([ev]);
-  }
-
+// Scales and short ear-training excerpts have no written bar lines.
+function packRows(events, availableWidth, startX) {
   const rows = [];
-  let currentRow = [];
-  let currentWidth = firstRowStartX;
-  for (const group of groups) {
-    const w = group.reduce((sum, ev) => sum + naturalWidthOf(ev), 0);
-    if (currentWidth + w > availableWidth && currentRow.length) {
-      rows.push(currentRow);
-      currentRow = [];
-      currentWidth = laterRowStartX;
+  let row = [];
+  let used = startX;
+  for (const ev of events) {
+    const w = widthForDuration(ev.duration);
+    if (used + w > availableWidth && row.length) {
+      rows.push(row);
+      row = [];
+      used = startX;
     }
-    currentRow.push(...group);
-    currentWidth += w;
+    row.push(ev);
+    used += w;
   }
-  if (currentRow.length) rows.push(currentRow);
+  if (row.length) rows.push(row);
   return rows;
 }
 
-// Second layout pass: stretches a row's note/rest spacing so the row exactly
-// fills `targetWidth`. Bar lines keep their natural width (stretching them
-// would just spread the barline glyphs apart from their own measures), so
-// only the flexible events absorb the difference.
-//
-// `justify` is false for the final system, which engravers leave at its
-// natural width rather than stretching a half-empty line across the page.
-// An underfull system is never stretched to the full width - engravers cap
-// how far a line may be justified, because a single short measure spread
-// across a whole page reads far worse than a short line that simply ends
-// early. This matters most on a phone, where a header (clef, key, meter)
-// can leave too little room for even one measure and the opening pickup
-// ends up alone on the first system.
 const MAX_JUSTIFY_STRETCH = 1.75;
 
-function placeRow(rowEvents, startX, targetWidth, justify) {
-  const lastIndex = rowEvents.length - 1;
-  const widthAt = (ev, i) =>
-    i === lastIndex && ev.kind === 'bar' ? barClosingWidth(ev.barType) : naturalWidthOf(ev);
-
-  let flexTotal = 0;
-  let fixedTotal = 0;
-  rowEvents.forEach((ev, i) => {
-    if (isFlexible(ev)) flexTotal += widthAt(ev, i);
-    else fixedTotal += widthAt(ev, i);
-  });
-
-  let stretch = 1;
-  let filled = false;
-  if (justify && flexTotal > 0) {
-    const room = targetWidth - startX - fixedTotal;
-    if (room > 0) {
-      const needed = room / flexTotal;
-      stretch = Math.min(needed, MAX_JUSTIFY_STRETCH);
-      filled = needed <= MAX_JUSTIFY_STRETCH;
-    }
-  }
-
-  const placements = [];
+function placeRow(events, startX, targetWidth, justify) {
+  const natural = events.reduce((sum, ev) => sum + widthForDuration(ev.duration), 0);
+  const ratio = justify ? (targetWidth - startX) / natural : 1;
   let x = startX;
-  rowEvents.forEach((ev, i) => {
-    const base = widthAt(ev, i);
-    const w = isFlexible(ev) ? base * stretch : base;
-    placements.push({ ev, x, width: w });
-    x += w;
+  const placements = events.map(ev => {
+    const width = widthForDuration(ev.duration) * Math.min(ratio, MAX_JUSTIFY_STRETCH);
+    const placement = { ev, x, width };
+    x += width;
+    return placement;
   });
-  return { placements, endX: x, filled };
+  return { placements, endX: x, filled: justify && ratio <= MAX_JUSTIFY_STRETCH };
 }
 
-// ---------------------------------------------------------------------------
 // Bar lines and endings (shared by both notation modes)
 // ---------------------------------------------------------------------------
 
@@ -358,29 +284,30 @@ function renderBar(ev, x, topY, bottomY) {
     s += `<line x1="${x + 5}" y1="${topY}" x2="${x + 5}" y2="${bottomY}" class="bar-line-thin" />`;
     s += `<circle cx="${x + 10}" cy="${midY - 0.5 * SP}" r="2.2" class="repeat-dot" />`;
     s += `<circle cx="${x + 10}" cy="${midY + 0.5 * SP}" r="2.2" class="repeat-dot" />`;
-    return s + endingLabel(ev, x + 14, topY);
+    return s;
   }
   if (ev.barType === 'bar_right_repeat') {
     let s = `<circle cx="${x + 3}" cy="${midY - 0.5 * SP}" r="2.2" class="repeat-dot" />`;
     s += `<circle cx="${x + 3}" cy="${midY + 0.5 * SP}" r="2.2" class="repeat-dot" />`;
     s += `<line x1="${x + 8}" y1="${topY}" x2="${x + 8}" y2="${bottomY}" class="bar-line-thin" />`;
     s += `<line x1="${x + 12}" y1="${topY}" x2="${x + 12}" y2="${bottomY}" class="bar-line-thick" />`;
-    return s + endingLabel(ev, x, topY);
+    return s;
   }
   if (ev.barType === 'bar_thin_thin' || ev.barType === 'bar_thin_thick') {
     let s = `<line x1="${x + 4}" y1="${topY}" x2="${x + 4}" y2="${bottomY}" class="bar-line-thin" />`;
     s += `<line x1="${x + 9}" y1="${topY}" x2="${x + 9}" y2="${bottomY}" class="bar-line-thick" />`;
-    return s + endingLabel(ev, x + 13, topY);
+    return s;
   }
-  return `<line x1="${x + 4}" y1="${topY}" x2="${x + 4}" y2="${bottomY}" class="bar-line-thin" />` + endingLabel(ev, x + 8, topY);
+  return `<line x1="${x + 4}" y1="${topY}" x2="${x + 4}" y2="${bottomY}" class="bar-line-thin" />`;
 }
 
 function endingLabel(ev, x, topY) {
-  if (!ev.startEnding) return '';
+  const number = String(ev.ending || '').replace(/[^0-9,.-]/g, '').slice(0, 6);
+  if (!number) return '';
   return (
     `<line x1="${x}" y1="${topY - 1.1 * SP}" x2="${x + 2.4 * SP}" y2="${topY - 1.1 * SP}" class="ending-bracket" />` +
     `<line x1="${x}" y1="${topY - 1.1 * SP}" x2="${x}" y2="${topY - 0.45 * SP}" class="ending-bracket" />` +
-    `<text x="${x + 0.35 * SP}" y="${topY - 0.35 * SP}" class="ending-label">${ev.startEnding}.</text>`
+    `<text x="${x + 0.35 * SP}" y="${topY - 0.35 * SP}" class="ending-label">${number}.</text>`
   );
 }
 
@@ -517,7 +444,7 @@ function renderStemsAndBeams(rowNotes) {
 // Tab
 // ---------------------------------------------------------------------------
 
-const TAB_SP = 15; // distance between adjacent tab string lines
+const TAB_SP = 19; // distance between adjacent tab string lines
 const TAB_CLEF_WIDTH = 1.7 * TAB_SP;
 const TAB_LEFT_PAD = 4;
 const TAB_RIGHT_PAD = 6;
@@ -629,7 +556,7 @@ function renderTabStemsAndBeams(rowNotes, baseY) {
 // it - a boxed number reads as a diagram, not as notation), bar lines, and
 // the attached rhythm stems.
 function renderTabRow(placements, ctx) {
-  const { topLineY, numStrings, showRhythm, rowWidth, staffRight, beatLength } = ctx;
+  const { topLineY, numStrings, showRhythm, staffRight, beatLength } = ctx;
   const bottomLineY = topLineY + (numStrings - 1) * TAB_SP;
 
   let body = '';
@@ -637,7 +564,12 @@ function renderTabRow(placements, ctx) {
     const y = topLineY + i * TAB_SP;
     body += `<line x1="0" y1="${y}" x2="${staffRight}" y2="${y}" class="staff-line" />`;
   }
-  body += renderTabClef(TAB_LEFT_PAD, topLineY, numStrings);
+  if (ctx.practice) {
+    for (const [i, name] of [...(numStrings === 4 ? 'EADG' : 'EBGDAE')].entries()) {
+      const y = topLineY + i * TAB_SP;
+      body += `<rect x="0" y="${y - 7}" width="34" height="14" class="fret-cutout"/><text class="tab-clef" x="22" y="${y + 4}">${name}</text>`;
+    }
+  } else body += renderTabClef(TAB_LEFT_PAD, topLineY, numStrings);
 
   const timeline = [];
   const rowNotes = [];
@@ -653,6 +585,11 @@ function renderTabRow(placements, ctx) {
     const cx = x + width / 2;
 
     if (ev.kind === 'rest') {
+      if (showRhythm) {
+        const { type, dotted } = classifyDuration(ev.notatedDuration ?? ev.duration);
+        body += renderRest(type, cx, bottomLineY - 17);
+        if (dotted) body += `<circle cx="${cx+10}" cy="${bottomLineY+15}" r="2" class="note-dot"/>`;
+      }
       timeline.push({ xStart: x, xEnd: x + width, beatStart: beat, beatEnd: beat + beatSpan, rowTop: ctx.rowTop, rowHeight: ctx.rowHeight });
       beat += beatSpan;
       continue;
@@ -660,11 +597,11 @@ function renderTabRow(placements, ctx) {
 
     const stringY = topLineY + (numStrings - 1 - ev.stringIndex) * TAB_SP;
     const label = String(ev.fret);
-    const halfW = 3.6 + label.length * 3.4;
+    const halfW = 3.5 + label.length * 5;
     // Knock a gap in the string line behind the number instead of boxing it.
-    body += `<rect x="${cx - halfW}" y="${stringY - 6.5}" width="${halfW * 2}" height="13" class="fret-cutout" />`;
+    body += `<rect x="${cx - halfW}" y="${stringY - 8}" width="${halfW * 2}" height="16" class="fret-cutout" />`;
     const cls = ev.octaveShift ? 'fret-number fret-number-shifted' : 'fret-number';
-    body += `<text x="${cx}" y="${stringY + 4.4}" class="${cls}">${label}</text>`;
+    body += `<text x="${cx}" y="${stringY + 5.8}" class="${cls}">${label}</text>`;
 
     if (showRhythm) {
       const { type, dotted } = classifyDuration(ev.notatedDuration ?? ev.duration);
@@ -684,7 +621,6 @@ function renderTabRow(placements, ctx) {
   }
 
   if (showRhythm && rowNotes.length) body += renderTabStemsAndBeams(rowNotes, bottomLineY);
-  void rowWidth;
   return { body, timeline, endBeat: beat };
 }
 
@@ -696,9 +632,10 @@ function tabRowMetrics(numStrings, showRhythm) {
 }
 
 export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, showRhythm = true, numStrings = 4) {
+  if (tabEvents.some(e => e.kind === 'bar')) return renderScore(tabEvents, beatLength, maxRowWidth, { numStrings });
   const startX = TAB_CLEF_WIDTH + TAB_LEFT_PAD;
   const usable = maxRowWidth - TAB_RIGHT_PAD;
-  const rows = packRows(tabEvents, usable, startX, startX);
+  const rows = packRows(tabEvents, usable, startX);
   if (!rows.length) return { svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', timeline: [], totalBeats: 0 };
 
   const { topPad, staffSpan, rowHeight } = tabRowMetrics(numStrings, showRhythm);
@@ -723,7 +660,6 @@ export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, sh
       topLineY: rowTop + topPad,
       numStrings,
       showRhythm,
-      rowWidth: usable,
       staffRight,
       beatLength,
       startBeat: beat,
@@ -746,7 +682,8 @@ export function renderWrappedTabSVG(tabEvents, beatLength, maxRowWidth = 640, sh
 // at their natural spacing.
 export function renderTuneTabSVG(tabEvents, beatLength, showRhythm = true, numStrings = 4) {
   const startX = TAB_CLEF_WIDTH + TAB_LEFT_PAD;
-  const { topPad, rowHeight } = tabRowMetrics(numStrings, showRhythm);
+  const { topPad, rowHeight: baseHeight } = tabRowMetrics(numStrings, showRhythm);
+  const rowHeight = baseHeight + 12;
   const { placements, endX } = placeRow(tabEvents, startX, 0, false);
   const staffRight = endX + TAB_RIGHT_PAD;
 
@@ -754,7 +691,6 @@ export function renderTuneTabSVG(tabEvents, beatLength, showRhythm = true, numSt
     topLineY: topPad,
     numStrings,
     showRhythm,
-    rowWidth: staffRight,
     staffRight,
     beatLength,
     startBeat: 0,
@@ -762,6 +698,13 @@ export function renderTuneTabSVG(tabEvents, beatLength, showRhythm = true, numSt
     rowHeight,
   });
 
+  rendered.timeline.forEach((s,i) => {
+    const ev = tabEvents[i];
+    s.tieStart = ev.tieStart;
+    s.tieEnd = ev.tieEnd;
+  });
+  rendered.body += groupMarks(placements, { rowTop: 0, rowHeight, topLineY: topPad, numStrings,
+    staffRight, row: { start: startX }, lastEvent: tabEvents.at(-1) }, false);
   const width = Math.ceil(staffRight);
   const height = Math.ceil(rowHeight);
   const svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg tune-tab-svg">${rendered.body}</svg>`;
@@ -772,152 +715,186 @@ export function renderTuneTabSVG(tabEvents, beatLength, showRhythm = true, numSt
 // Pitched staff
 // ---------------------------------------------------------------------------
 
-const STAFF_LEFT_PAD = 4;
-const STAFF_RIGHT_PAD = 6;
-
-// Tune Importer's "standard notation" view. Unlike a scale exercise, a real
-// tune has varied rhythm, so every note gets its correct notehead, stem and
-// beam at its actual pitch. Expects tabEvents shaped like core/abc.js's
-// output with fretboard positions already resolved - the same shape the tab
-// renderer takes, plus letter/accidental/octave for pitch placement.
-export function renderWrappedPitchedStaffSVG(tabEvents, beatLength, maxRowWidth = 640, keySignature = [], timeSignature = null) {
-  const noteEvents = tabEvents.filter((e) => e.kind === 'note');
-  if (!noteEvents.length) return { svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', timeline: [], totalBeats: 0 };
-
-  const diffs = noteEvents.map((e) => diffFor(e.letter, e.octave));
-  const maxDiff = Math.max(8, ...diffs);
-  const minDiff = Math.min(0, ...diffs);
-
-  // Headroom is measured from the actual pitch range plus whatever the
-  // stems and beams need above/below the outermost noteheads.
-  const aboveStaff = Math.max(0, (maxDiff - 8) * HALF_SP) + STEM_LENGTH + 0.8 * SP;
-  const belowStaff = Math.max(0, -minDiff * HALF_SP) + STEM_LENGTH + 0.6 * SP;
-  const topPad = Math.max(2.1 * SP, aboveStaff); // 2.1sp clears the clef's upper curl
-  const bottomPad = Math.max(1.2 * SP, belowStaff);
-  const rowHeight = topPad + STAFF_HEIGHT + bottomPad;
-  const ROW_GAP = 1.1 * SP;
-  const pitch = rowHeight + ROW_GAP;
-
-  const keySigWidth = keySignatureWidth(keySignature);
-  const firstStartX = STAFF_LEFT_PAD + CLEF_WIDTH + keySigWidth + (timeSignature ? TIME_SIG_WIDTH + 0.4 * SP : 0);
-  const laterStartX = STAFF_LEFT_PAD + CLEF_WIDTH + keySigWidth + 0.3 * SP;
-  const usable = maxRowWidth - STAFF_RIGHT_PAD;
-
-  const rows = packRows(tabEvents, usable, firstStartX, laterStartX);
-
-  let body = '';
-  let timeline = [];
-  let beat = 0;
-  let maxRight = 0;
-
-  // A pickup (anacrusis) isn't counted as a measure: if the music before the
-  // first barline is short of a full bar, numbering starts at 0 so the first
-  // *complete* measure becomes bar 1, which is how printed music numbers a
-  // tune that starts mid-bar - as most of these do. Leading barlines are
-  // skipped when measuring it, since an ABC tune very often opens with a
-  // "|:" before any note has been played.
-  let measureNumber = 1;
-  if (timeSignature) {
-    const barDuration = timeSignature.num / timeSignature.den;
-    let pickup = 0;
-    let started = false;
-    for (const ev of tabEvents) {
-      if (ev.kind === 'bar') {
-        if (started) break;
-        continue;
-      }
-      started = true;
-      pickup += ev.duration || 0;
+// Header, course names, repeat signs and ending labels occupy space in
+// their own system. Never pack a repeat or a first ending on a row alone.
+function rowLayout(form, width, staff, initialKey, meter) {
+  const rows = [];
+  let row;
+  let previous = initialKey;
+  for (const bar of form.bars) {
+    const key = bar.signature || initialKey;
+    const keyChange = JSON.stringify(key) !== JSON.stringify(previous);
+    const left = bar.startRepeat ? 15 : 0;
+    const right = barClosingWidth(bar.close);
+    const natural = bar.events.reduce((sum, ev) => sum + widthForDuration(ev.duration), 0);
+    const size = left + natural + right;
+    if (!row || row.used + size > width - 6 || (staff && keyChange) || bar.label) {
+      const cancellations = previous.filter(a => !key.some(b =>
+        b.letter === a.letter && b.accidental === a.accidental))
+        .map(a => ({ ...a, cancel: true }));
+      const signature = [...cancellations, ...key];
+      const time = bar.index === 0 ? meter : null;
+      const start = staff ? 46 + keySignatureWidth(signature) + (time ? TIME_SIG_WIDTH + 5 : 0) : 39;
+      row = { bars: [], signature, time, start, used: start };
+      rows.push(row);
     }
-    if (started && pickup < barDuration * 0.95) measureNumber = 0;
+    row.bars.push({ bar, left, right });
+    row.used += size;
+    previous = key;
   }
+  return rows;
+}
 
-  // Only a barline that actually closes a measure containing music advances
-  // the count - an opening repeat sign shouldn't number a bar that hasn't
-  // happened yet.
-  let measureHasMusic = false;
+function staffGeometry(placements) {
+  const diffs = placements.filter(p => p.ev.kind === 'note').map(p => diffFor(p.ev.letter, p.ev.octave));
+  // Allow for a beam over a wide leap, but don't apply the highest note
+  // in the entire tune to every line.
+  const above = Math.max(0, Math.max(8, ...diffs) - 8) * HALF_SP;
+  const below = Math.max(0, -Math.min(0, ...diffs)) * HALF_SP;
+  const spread = Math.max(0, ...diffs) - Math.min(8, ...diffs);
+  const pad = spread > 7 ? STEM_LENGTH + 8 : 34;
+  return { topPad: above + pad, rowHeight: above + below + 2 * pad + STAFF_HEIGHT };
+}
 
-  rows.forEach((rowEvents, rowIndex) => {
-    const isLast = rowIndex === rows.length - 1;
-    const startX = rowIndex === 0 ? firstStartX : laterStartX;
-    const { placements, endX, filled } = placeRow(rowEvents, startX, usable, !isLast);
-    const staffRight = filled ? usable : Math.max(endX, startX + 2 * SP);
-    maxRight = Math.max(maxRight, staffRight);
-
-    const rowTop = rowIndex * pitch;
-    const topLineY = rowTop + topPad;
-    const bottomLineY = topLineY + STAFF_HEIGHT;
-
-    for (let i = 0; i <= 4; i++) {
-      const y = topLineY + i * SP;
-      body += `<line x1="0" y1="${y}" x2="${staffRight}" y2="${y}" class="staff-line" />`;
+function renderStaffRow(placements, ctx) {
+  const { topLineY, rowTop, rowHeight, beatLength, staffRight, row } = ctx;
+  const bottom = topLineY + STAFF_HEIGHT;
+  let body = '';
+  for (let i = 0; i <= 4; i++) {
+    const y = topLineY + i * SP;
+    body += `<line x1="0" y1="${y}" x2="${staffRight}" y2="${y}" class="staff-line" />`;
+  }
+  body += clefGlyph(4, bottom);
+  body += renderKeySignature(row.signature, 44, bottom);
+  body += renderTimeSignature(row.time, 44 + keySignatureWidth(row.signature), topLineY);
+  const signature = new Map(row.signature.filter(a => !a.cancel).map(a => [a.letter, a.accidental]));
+  const accidentals = new Map();
+  const timeline = [], stems = [];
+  let beat = ctx.startBeat;
+  for (const { ev, x, width } of placements) {
+    if (ev.kind === 'bar') {
+      accidentals.clear();
+      body += renderBar(ev, x, topLineY, bottom);
+      continue;
     }
-
-    body += clefGlyph(STAFF_LEFT_PAD, bottomLineY);
-    body += renderKeySignature(keySignature, STAFF_LEFT_PAD + CLEF_WIDTH, bottomLineY);
-    if (rowIndex === 0 && timeSignature) {
-      body += renderTimeSignature(timeSignature, STAFF_LEFT_PAD + CLEF_WIDTH + keySigWidth, topLineY);
+    const cx = x + width / 2;
+    const { type, dotted } = classifyDuration(ev.notatedDuration ?? ev.duration);
+    const beatEnd = beat + ev.duration / beatLength;
+    timeline.push({ xStart: x, xEnd: x + width, beatStart: beat, beatEnd, midi: ev.midi, rowTop, rowHeight });
+    beat = beatEnd;
+    if (ev.kind === 'rest') {
+      body += renderRest(type, cx, topLineY);
+      if (dotted) body += `<circle cx="${cx+12}" cy="${topLineY+24}" r="2" class="note-dot" />`;
+      continue;
     }
-    if (rowIndex > 0) {
-      body += `<text x="0" y="${topLineY - 0.5 * SP}" class="measure-number">${measureNumber}</text>`;
+    const diff = diffFor(ev.letter, ev.octave);
+    const y = bottom - diff * HALF_SP;
+    for (const d of ledgerDiffsFor(diff)) {
+      const ly = bottom - d * HALF_SP;
+      body += `<line x1="${cx-LEDGER_EXTEND}" y1="${ly}" x2="${cx+LEDGER_EXTEND}" y2="${ly}" class="ledger-line" />`;
     }
-
-    const rowNotes = [];
-    for (const { ev, x, width } of placements) {
-      if (ev.kind === 'bar') {
-        body += renderBar(ev, x, topLineY, bottomLineY);
-        if (measureHasMusic) {
-          measureNumber++;
-          measureHasMusic = false;
-        }
-        continue;
+    // A change of key inside a measure takes effect immediately. Show the
+    // affected accidentals until the next printed key signature.
+    let symbol = ev.accidental;
+    if (!symbol && !ev.tieEnd && ev.keySignature) {
+      const expected = accidentals.get(diff) ?? signature.get(ev.letter);
+      if (midiNumber(ev.letter, expected, ev.octave) !== ev.midi) {
+        symbol = ev.keySignature.find(a => a.letter === ev.letter)?.accidental || 'natural';
       }
-
-      const beatSpan = ev.duration / beatLength;
-      const cx = x + width / 2;
-      measureHasMusic = true;
-
-      if (ev.kind === 'rest') {
-        const { type } = classifyDuration(ev.notatedDuration ?? ev.duration);
-        body += renderRest(type, cx, topLineY);
-        timeline.push({ xStart: x, xEnd: x + width, beatStart: beat, beatEnd: beat + beatSpan, rowTop, rowHeight });
-        beat += beatSpan;
-        continue;
-      }
-
-      const diff = diffFor(ev.letter, ev.octave);
-      const y = bottomLineY - diff * HALF_SP;
-
-      for (const ledgerDiff of ledgerDiffsFor(diff)) {
-        const ly = bottomLineY - ledgerDiff * HALF_SP;
-        body += `<line x1="${cx - LEDGER_EXTEND}" y1="${ly}" x2="${cx + LEDGER_EXTEND}" y2="${ly}" class="ledger-line" />`;
-      }
-      if (ev.accidental) body += accidentalGlyph(ev.accidental, cx - 1.55 * SP, y);
-
-      const { type, dotted } = classifyDuration(ev.notatedDuration ?? ev.duration);
-      body += renderNotehead(cx, y, type === 'whole' || type === 'half');
-      if (dotted) {
-        // The dot sits in a space, never on a line.
-        const dotY = diff % 2 === 0 ? y - HALF_SP : y;
-        body += `<circle cx="${cx + NOTEHEAD_RX + 0.4 * SP}" cy="${dotY}" r="2" class="note-dot" />`;
-      }
-
-      // Stems and beams are drawn after the whole row is placed: a beam has
-      // to see every note in its group before it can pick a direction and
-      // slant, and those notes haven't been positioned yet on this pass.
-      rowNotes.push({ ev, cx, y, diff, type });
-
-      timeline.push({ xStart: x, xEnd: x + width, beatStart: beat, beatEnd: beat + beatSpan, midi: ev.midi, rowTop, rowHeight });
-      beat += beatSpan;
     }
+    if (symbol) {
+      accidentals.set(diff, symbol);
+      body += accidentalGlyph(symbol, cx - 1.45 * SP, y);
+    }
+    body += renderNotehead(cx, y, type === 'whole' || type === 'half');
+    if (dotted) body += `<circle cx="${cx+NOTEHEAD_RX+6}" cy="${diff % 2 ? y : y-HALF_SP}" r="2" class="note-dot" />`;
+    stems.push({ ev, cx, y, diff, type });
+  }
+  return { body: body + renderStemsAndBeams(stems), timeline, endBeat: beat };
+}
 
-    body += renderStemsAndBeams(rowNotes);
-  });
+function groupMarks(placements, ctx, staff) {
+  let body = '', tuplet, tie;
+  for (const { ev, x, width } of placements) {
+    if (ev.kind === 'bar') continue;
+    const cx = x + width / 2;
+    if (ev.tuplet) tuplet = { x: cx, n: Number(ev.tuplet) };
+    if (ev.endTuplet && tuplet) {
+      const ty = staff ? ctx.rowTop + 14 : ctx.rowTop + ctx.rowHeight - 3;
+      body += `<text class="tuplet" x="${(tuplet.x+cx)/2}" y="${ty}">${tuplet.n}</text>`;
+      tuplet = null;
+    }
+    if (ev.kind !== 'note') continue;
+    const y = staff ? ctx.topLineY + STAFF_HEIGHT - diffFor(ev.letter, ev.octave) * HALF_SP
+      : ctx.topLineY + (ctx.numStrings - 1 - ev.stringIndex) * TAB_SP;
+    const arc = (a,b) => `<path class="tie" d="M${a} ${y+6} Q${(a+b)/2} ${y+18} ${b} ${y+6}" />`;
+    if (ev.tieEnd) body += arc(tie ?? ctx.row.start, cx - 6);
+    tie = ev.tieStart ? cx + 6 : null;
+    if (tie && ev === ctx.lastEvent) body += arc(tie, ctx.staffRight);
+  }
+  return body;
+}
 
-  const width = Math.ceil(maxRight + STAFF_RIGHT_PAD);
-  const height = Math.ceil((rows.length - 1) * pitch + rowHeight);
+export function renderScore(events, beatLength, width, { staff = false, numStrings = 4, key = [], meter = null } = {}) {
+  const form = measureForm(events, meter);
+  const rows = rowLayout(form, width, staff, key, meter);
+  const written = [];
+  let rowTop = 0, beat = 0, body = '';
+  for (const row of rows) {
+    const fixed = row.bars.reduce((s, b) => s + b.left + b.right, row.start);
+    const scale = Math.min(MAX_JUSTIFY_STRETCH, (width - 6 - fixed) / (row.used - fixed));
+    let x = row.start;
+    const placements = [];
+    for (const { bar, left, right } of row.bars) {
+      const startX = x;
+      if (left) {
+        placements.push({ ev: { kind: 'bar', barType: 'bar_left_repeat' }, x, width: left });
+        x += left;
+      }
+      for (const ev of bar.events) {
+        const w = widthForDuration(ev.duration) * scale;
+        placements.push({ ev, x, width: w, bar: bar.index });
+        x += w;
+      }
+      placements.push({ ev: { kind: 'bar', barType: bar.close }, x, width: right });
+      x += right;
+      bar.left = startX;
+      bar.right = x;
+    }
+    const hasEnding = row.bars.some(b => b.bar.ending);
+    const geometry = staff ? staffGeometry(placements) : tabRowMetrics(numStrings, true);
+    const extra = (hasEnding ? 19 : 0) + (!staff && row.bars.length > 1 ? 11 : 0);
+    const rowHeight = geometry.rowHeight + extra + (staff ? 0 : 10);
+    const topLineY = rowTop + geometry.topPad + extra;
+    const ctx = { row, topLineY, numStrings, showRhythm: true, staffRight: x, beatLength,
+      startBeat: beat, rowTop, rowHeight, lastEvent: row.bars.at(-1).bar.events.at(-1), practice: true };
+    const rendered = staff ? renderStaffRow(placements, ctx) : renderTabRow(placements, ctx);
+    body += rendered.body + groupMarks(placements, ctx, staff);
+    for (const { bar } of row.bars) {
+      const first = bar === row.bars[0].bar;
+      const nx = first ? 6 : bar.left + 6;
+      const ny = first && !staff ? topLineY + 1.7 * TAB_SP : rowTop + 12;
+      body += `<text class="measure-number" x="${nx}" y="${ny}">${bar.number}</text>`;
+      if (bar.ending) body += endingLabel(bar, Math.min(width - 42, bar.left + 27), rowTop + 20);
+      bar.bounds = { x: first ? 0 : bar.left, y: rowTop, width: bar.right - (first ? 0 : bar.left), height: rowHeight };
+    }
+    let i = 0;
+    for (const place of placements) {
+      if (place.ev.kind === 'bar') continue;
+      const { tieStart, tieEnd } = place.ev;
+      written.push({ ...rendered.timeline[i++], tieStart, tieEnd, bar: place.bar });
+    }
+    beat = rendered.endBeat;
+    rowTop += rowHeight + 6;
+  }
+  const height = Math.max(1, Math.ceil(rowTop - 6));
   const svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg tune-tab-svg">${body}</svg>`;
-  return { svg, timeline, totalBeats: beat };
+  const timeline = performanceTimeline(written, form.order);
+  return { ...form, written, timeline, totalBeats: timeline.at(-1)?.beatEnd ?? 0, svg, width, height };
+}
+
+export function renderWrappedPitchedStaffSVG(events, beatLength, width = 640, key = [], meter = null) {
+  return renderScore(events, beatLength, width, { staff: true, key, meter });
 }
 
 // Scale Practice's staff view: a run of same-duration notes with no meter
@@ -926,75 +903,33 @@ export function renderWrappedPitchedStaffSVG(tabEvents, beatLength, maxRowWidth 
 export function renderWrappedStaffSVG(notes, beatLength, maxRowWidth = 640) {
   if (!notes.length) return { svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', timeline: [], totalBeats: 0 };
 
-  const diffs = notes.map((n) => diffFor(n.letter, n.octave));
-  const maxDiff = Math.max(8, ...diffs);
-  const minDiff = Math.min(0, ...diffs);
-  const aboveStaff = Math.max(0, (maxDiff - 8) * HALF_SP) + STEM_LENGTH + 0.8 * SP;
-  const belowStaff = Math.max(0, -minDiff * HALF_SP) + STEM_LENGTH + 0.6 * SP;
-  const topPad = Math.max(2.1 * SP, aboveStaff); // 2.1sp clears the clef's upper curl
-  const bottomPad = Math.max(1.2 * SP, belowStaff);
-  const rowHeight = topPad + STAFF_HEIGHT + bottomPad;
-  const ROW_GAP = 1.1 * SP;
-  const pitch = rowHeight + ROW_GAP;
-
-  const startX = STAFF_LEFT_PAD + CLEF_WIDTH + 0.3 * SP;
-  const usable = maxRowWidth - STAFF_RIGHT_PAD;
+  const startX = 4 + CLEF_WIDTH + 0.3 * SP;
+  const usable = maxRowWidth - 6;
   const noteWidth = 2.4 * SP;
   const perRow = Math.max(1, Math.floor((usable - startX) / noteWidth));
-
-  const rows = [];
-  for (let i = 0; i < notes.length; i += perRow) rows.push(notes.slice(i, i + perRow));
-
-  let body = '';
+  let rowTop = 0, beat = 0, body = '';
   const timeline = [];
-  let beat = 0;
-  let maxRight = 0;
-
-  rows.forEach((rowNotes, rowIndex) => {
-    const isLast = rowIndex === rows.length - 1;
-    const natural = rowNotes.length * noteWidth;
-    const stretch = !isLast && natural > 0 ? (usable - startX) / natural : 1;
-    const step = noteWidth * stretch;
-    const rowRight = isLast ? startX + natural : usable;
-    maxRight = Math.max(maxRight, rowRight);
-
-    const rowTop = rowIndex * pitch;
-    const topLineY = rowTop + topPad;
-    const bottomLineY = topLineY + STAFF_HEIGHT;
-
-    for (let i = 0; i <= 4; i++) {
-      const y = topLineY + i * SP;
-      body += `<line x1="0" y1="${y}" x2="${rowRight}" y2="${y}" class="staff-line" />`;
-    }
-    body += clefGlyph(STAFF_LEFT_PAD, bottomLineY);
-
-    rowNotes.forEach((note, i) => {
-      const x = startX + i * step;
-      const cx = x + step / 2;
-      const diff = diffFor(note.letter, note.octave);
-      const y = bottomLineY - diff * HALF_SP;
-
-      for (const ledgerDiff of ledgerDiffsFor(diff)) {
-        const ly = bottomLineY - ledgerDiff * HALF_SP;
-        body += `<line x1="${cx - LEDGER_EXTEND}" y1="${ly}" x2="${cx + LEDGER_EXTEND}" y2="${ly}" class="ledger-line" />`;
-      }
-      if (note.accidental) body += accidentalGlyph(note.accidental, cx - 1.55 * SP, y);
-      body += renderNotehead(cx, y, false);
-      body += renderIndividualStem({ y, diff, cx, type: 'quarter' });
-
-      const beatSpan = 0.25 / beatLength;
-      timeline.push({ xStart: x, xEnd: x + step, beatStart: beat, beatEnd: beat + beatSpan, midi: note.midi, rowTop, rowHeight });
-      beat += beatSpan;
+  for (let i = 0; i < notes.length; i += perRow) {
+    const chunk = notes.slice(i, i + perRow);
+    const width = i + perRow < notes.length ? (usable - startX) / perRow : noteWidth;
+    const placements = chunk.map((note, j) => ({
+      ev: { ...note, kind: 'note', duration: 0.25 }, x: startX + j * width, width,
+    }));
+    const { topPad, rowHeight } = staffGeometry(placements);
+    const rendered = renderStaffRow(placements, {
+      row: { signature: [] }, topLineY: rowTop + topPad, rowTop, rowHeight,
+      staffRight: startX + chunk.length * width, beatLength, startBeat: beat,
     });
-  });
-
-  const width = Math.ceil(maxRight + STAFF_RIGHT_PAD);
-  const height = Math.ceil((rows.length - 1) * pitch + rowHeight);
-  const svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg tune-tab-svg">${body}</svg>`;
+    timeline.push(...rendered.timeline);
+    body += rendered.body;
+    beat = rendered.endBeat;
+    rowTop += rowHeight + SP;
+  }
+  const height = Math.ceil(rowTop - SP);
+  const svg = `<svg viewBox="0 0 ${maxRowWidth} ${height}" width="${maxRowWidth}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="notation-svg tune-tab-svg">${body}</svg>`;
   return { svg, timeline, totalBeats: beat };
 }
 
-// ---------------------------------------------------------------------------
 // Single-note renderers (Note Flashcards, Ear Training)
 // ---------------------------------------------------------------------------
 
@@ -1053,9 +988,9 @@ export function renderTabSVG(note, numStrings = 4) {
   const stringY = topLineY + (numStrings - 1 - note.stringIndex) * TAB_SP;
   const cx = width * 0.62;
   const label = String(note.fret);
-  const halfW = 3.6 + label.length * 3.4;
-  svg += `<rect x="${cx - halfW}" y="${stringY - 6.5}" width="${halfW * 2}" height="13" class="fret-cutout" />`;
-  svg += `<text x="${cx}" y="${stringY + 4.4}" class="fret-number">${label}</text>`;
+  const halfW = 3.5 + label.length * 5;
+  svg += `<rect x="${cx - halfW}" y="${stringY - 8}" width="${halfW * 2}" height="16" class="fret-cutout" />`;
+  svg += `<text x="${cx}" y="${stringY + 5.8}" class="fret-number">${label}</text>`;
   svg += `</svg>`;
   return svg;
 }

@@ -218,3 +218,18 @@ button { font: inherit; color: inherit; }
   .chord-header h2 { font-size: 1.35rem; }
   .set-header-actions { margin-left: 0; width: 100%; }
 }
+
+.chord-card, .diagram-btn { min-width: 0; }
+.diagram-btn, .card-actions { max-width: 100%; }
+.chord-diagram { display: block; max-width: 100%; height: auto; }
+.card-actions { flex-wrap: wrap; justify-content: center; }
+#view-sets .card-actions { display: grid; grid-template-columns: repeat(2, 44px); }
+.card-meta { flex-wrap: wrap; justify-content: center; }
+@media (pointer: coarse), (max-width: 480px) {
+  .view-tab, .chip, .card-actions button, .link-btn, .search-row select, .save-target select { min-height: 44px; min-width: 44px; }
+  .chip { padding-inline: 8px; }
+  .save-target select, .search-row select { font-size: 1rem; }
+  .chip-row { position: relative; flex-wrap: nowrap; overflow-x: auto; padding: 3px; }
+  .create-set-form button { min-height: 44px; }
+  .chip { flex-shrink: 0; }
+}

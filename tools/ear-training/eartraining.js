@@ -1,11 +1,14 @@
+import { read, write } from '../../js/core/storage.js';
 import { KEYS, keyById } from '../../js/core/keys.js';
 import { buildPoolForKey, pickTabPositions, instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
 import { renderStaffSVG, renderTabSVG, labelFor, renderTuneTabSVG } from '../../js/core/notation.js';
 import { parseTuneAbc } from '../../js/core/abc.js';
 import * as audio from '../../js/core/audio.js';
 
-const API_BASE = 'https://thesession.org';
-const CACHE_PREFIX = 'mandolin.tuneCache.';
+import { getTuneCached, sessionJSON, attribution } from '../../js/core/session.js';
+let request;
+const retry = document.getElementById('retry');
+retry.onclick = nextCard;
 const MODE_KEY = 'mandolin.earTraining.mode';
 const SINGLE_KEY_STORAGE = 'mandolin.earTraining.keyId';
 
@@ -15,6 +18,7 @@ const snippetSettings = document.getElementById('snippet-settings');
 const instrumentSelect = document.getElementById('instrument-select');
 const keySelect = document.getElementById('key-select');
 const statusEl = document.getElementById('status');
+const card = document.querySelector('.flashcard');
 const cardInner = document.getElementById('card-inner');
 const cardBackContent = document.getElementById('card-back-content');
 const playAudioBtn = document.getElementById('play-audio-btn');
@@ -38,35 +42,16 @@ function setStatus(message, isError = false) {
   statusEl.classList.toggle('status-error', isError);
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
-  return res.json();
-}
-
-async function getTuneCached(id) {
-  const cacheKey = CACHE_PREFIX + id;
-  const cached = localStorage.getItem(cacheKey);
-  if (cached) return JSON.parse(cached);
-  const tune = await fetchJson(`${API_BASE}/tunes/${id}?format=json`);
-  try {
-    localStorage.setItem(cacheKey, JSON.stringify(tune));
-  } catch {
-    // localStorage full or unavailable - not fetching-critical, just skip caching.
-  }
-  return tune;
-}
-
 // Jumps to a random page of thesession.org's full "all settings" listing
 // (perpage=1, so the page number *is* the random draw) to land on an
 // arbitrary setting from anywhere across their ~55,000 tunes, then fetches
 // that tune's full detail for the actual ABC.
-async function fetchRandomTuneSetting() {
-  const meta = await fetchJson(`${API_BASE}/tunes/new?format=json&perpage=1&page=1`);
+async function fetchRandomTuneSetting(signal) {
+  const meta = await sessionJSON('/tunes/new?format=json&perpage=1&page=1', signal);
   const randomPage = 1 + Math.floor(Math.random() * meta.pages);
-  const page = await fetchJson(`${API_BASE}/tunes/new?format=json&perpage=1&page=${randomPage}`);
+  const page = await sessionJSON(`/tunes/new?format=json&perpage=1&page=${randomPage}`, signal);
   const settingRef = page.settings[0];
-  const tune = await getTuneCached(settingRef.tune.id);
+  const tune = await getTuneCached(settingRef.tune.id, signal);
   const setting = tune.settings.find((s) => s.id === settingRef.id) || tune.settings[0];
   return { tune, setting };
 }
@@ -75,41 +60,25 @@ function buildSnippetFromSetting(tune, setting, instrument) {
   const parsed = parseTuneAbc(setting.abc, { key: setting.key, type: tune.type });
   const { events, beatLength, suggestedBpm } = parsed;
 
-  const noteEvents = events.filter((e) => e.type === 'note');
-  const { positions } = pickTabPositions(instrument, noteEvents.map((e) => e.midi));
-
-  const tabEvents = noteEvents
-    .map((ev, i) => {
-      const pos = positions[i];
-      if (!pos) return null;
-      return {
-        kind: 'note',
-        stringIndex: pos.stringIndex,
-        fret: pos.fret,
-        duration: ev.duration,
-        notatedDuration: ev.notatedDuration,
-        octaveShift: pos.octaveShift,
-        midi: pos.midi,
-        startBeam: ev.startBeam,
-        endBeam: ev.endBeam,
-      };
-    })
-    .filter(Boolean);
-
-  if (tabEvents.length < 4) return null; // too short/sparse a tune to slice - caller retries
-
-  const snippetLength = Math.min(tabEvents.length, 4 + Math.floor(Math.random() * 4));
-  const maxStart = tabEvents.length - snippetLength;
-  const start = Math.floor(Math.random() * (maxStart + 1));
-  const slice = tabEvents.slice(start, start + snippetLength);
-
+  const phrase = events.filter(e => e.type !== 'bar');
+  const indices = phrase.flatMap((e,i) => e.type === 'note' ? [i] : []);
+  if (indices.length < 4) return null;
+  const length = Math.min(indices.length, 4 + Math.floor(Math.random() * 4));
+  const start = Math.floor(Math.random() * (indices.length - length + 1));
+  const { positions } = pickTabPositions(instrument, indices.map(i => phrase[i].midi));
+  let i = start;
+  const slice = phrase.slice(indices[start], indices[start + length - 1] + 1).map(ev => {
+    if (ev.type === 'rest') return { ...ev, kind: 'rest' };
+    const pos = positions[i++];
+    return pos ? { ...ev, ...pos, kind: 'note' } : { kind: 'rest', duration: ev.duration };
+  });
   const rendered = renderTuneTabSVG(slice, beatLength, true, instrument.strings.length);
   return { rendered, suggestedBpm };
 }
 
 function setMode(newMode) {
   mode = newMode;
-  localStorage.setItem(MODE_KEY, mode);
+  write(MODE_KEY, mode);
   for (const tab of modeTabs) tab.classList.toggle('active', tab.dataset.mode === mode);
   singleSettings.hidden = mode !== 'single';
   snippetSettings.hidden = mode !== 'snippet';
@@ -123,8 +92,9 @@ for (const tab of modeTabs) {
 
 function showFront() {
   phase = 'question';
+  card.setAttribute('aria-label', 'Reveal answer');
   cardInner.classList.remove('flipped');
-  cardPrompt.textContent = 'Click Play to listen, then click the card to reveal';
+  cardPrompt.textContent = 'Tap Play to listen, then tap the card to reveal';
 }
 
 // Renders whatever `current` holds into the back face. Deliberately called
@@ -137,20 +107,25 @@ function renderBack() {
   if (!current) return;
   if (current.kind === 'note') {
     const { note, instrument } = current;
-    cardBackContent.innerHTML = `<div class="note-reveal-notation">${renderStaffSVG(note)}${renderTabSVG(note, instrument.strings.length)}</div><div class="note-name">${labelFor(note)}${note.octave}</div>`;
+    cardBackContent.innerHTML = `<span class="note-reveal-notation">${renderStaffSVG(note)}${renderTabSVG(note, instrument.strings.length)}</span><span class="note-name">${labelFor(note)}${note.octave}</span>`;
   } else if (current.kind === 'snippet') {
-    cardBackContent.innerHTML = `<div class="card-back-snippet">${current.rendered.svg}</div>`;
-    attributionEl.innerHTML = current.attributionHTML;
-    attributionEl.hidden = false;
+    cardBackContent.innerHTML = `<span class="card-back-snippet">${current.rendered.svg}</span>`;
+    const { tune, setting } = current;
+    attribution(attributionEl, tune, setting);
+    const link = document.createElement('a');
+    link.href = '../tune-importer/index.html?' + new URLSearchParams({ tuneId: tune.id, settingId: setting.id });
+    link.textContent = 'Practice this tune →';
+    attributionEl.append(' · ', link);
   }
 }
 
 function showBack() {
   if (!current) return; // still fetching (snippet mode) - nothing to reveal yet
   phase = 'answer';
+  card.setAttribute('aria-label', 'Next card');
   renderBack();
   cardInner.classList.add('flipped');
-  cardPrompt.textContent = 'Click the card for a new one';
+  cardPrompt.textContent = 'Tap the card for a new one';
 }
 
 function playCurrent() {
@@ -163,6 +138,11 @@ function playCurrent() {
 }
 
 async function nextCard() {
+  request?.abort();
+  request = new AbortController();
+  const { signal } = request;
+  retry.hidden = true;
+  card.disabled = playAudioBtn.disabled = false;
   showFront();
   attributionEl.hidden = true;
   cardBackContent.innerHTML = ''; // clear immediately - see renderBack's note on why this is deferred
@@ -182,30 +162,35 @@ async function nextCard() {
 
   // Snippet mode: fetch a random tune, retrying if it's too short to slice
   // or the network hiccups, rather than leaving the user stuck on a dead card.
+  card.disabled = playAudioBtn.disabled = true;
   setStatus('Fetching a random tune…');
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const { tune, setting } = await fetchRandomTuneSetting();
+      const { tune, setting } = await fetchRandomTuneSetting(signal);
+      if (signal.aborted) return;
       const snippet = buildSnippetFromSetting(tune, setting, instrument);
       if (!snippet) continue; // too short, try another
-      const importerUrl = `../tune-importer/index.html?tuneId=${tune.id}&settingId=${setting.id}`;
-      const attributionHTML = `From <a href="${tune.url}" target="_blank" rel="noopener">${tune.name}</a> on <a href="https://thesession.org" target="_blank" rel="noopener">The Session</a> (setting by ${setting.member?.name || 'a contributor'}), used under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>. <a href="${importerUrl}" target="_blank" rel="noopener">Open this tune in Tune Importer &rarr;</a>`;
-      current = { kind: 'snippet', ...snippet, tune, setting, attributionHTML };
+      current = { kind: 'snippet', ...snippet, tune, setting };
+      card.disabled = playAudioBtn.disabled = false;
       setStatus('');
       return;
-    } catch (err) {
-      if (attempt === 4) setStatus(`Couldn't fetch a tune: ${err.message}`, true);
+    } catch {
+      if (signal.aborted) return;
     }
   }
+  setStatus('Could not load a playable phrase. Try another tune.', true);
+  retry.hidden = false;
+  cardPrompt.textContent = '';
 }
 
-cardInner.addEventListener('click', () => {
+card.addEventListener('click', () => {
   if (phase === 'question') showBack();
   else nextCard();
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.target !== document.body || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault();
     if (phase === 'question') showBack();
@@ -219,20 +204,20 @@ playAudioBtn.addEventListener('click', (e) => {
 });
 
 instrumentSelect.addEventListener('change', () => {
-  localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
+  write(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
   nextCard();
 });
 
 keySelect.addEventListener('change', () => {
-  localStorage.setItem(SINGLE_KEY_STORAGE, keySelect.value);
+  write(SINGLE_KEY_STORAGE, keySelect.value);
   nextCard();
 });
 
-const savedInstrumentId = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+const savedInstrumentId = read(INSTRUMENT_STORAGE_KEY);
 if (savedInstrumentId && instrumentById(savedInstrumentId).id === savedInstrumentId) instrumentSelect.value = savedInstrumentId;
 
-const savedKeyId = localStorage.getItem(SINGLE_KEY_STORAGE);
+const savedKeyId = read(SINGLE_KEY_STORAGE);
 if (savedKeyId && keyById(savedKeyId).id === savedKeyId) keySelect.value = savedKeyId;
 
-const savedMode = localStorage.getItem(MODE_KEY);
+const savedMode = read(MODE_KEY);
 setMode(savedMode === 'snippet' ? 'snippet' : 'single');

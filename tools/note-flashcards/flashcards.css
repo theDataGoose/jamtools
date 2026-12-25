@@ -105,3 +105,11 @@
   width: 200px;
   height: auto;
 }
+
+.flashcard { display: block; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; }
+.card-inner { display: block; }
+#card-back-content { max-width: 100%; }
+.setting select { min-height: 44px; font-size: 1rem; }
+.timing-setting { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.timing-setting label { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .card-inner { transition: none; } }

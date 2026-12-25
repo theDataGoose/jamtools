@@ -78,3 +78,10 @@
   overflow-x: auto;
   max-width: 100%;
 }
+
+.settings-panel-block { margin-bottom: 14px; }
+.mode-tab, .ear-controls button, #retry { min-height: 44px; }
+#retry, #status { margin-bottom: 12px; }
+.attribution { overflow-wrap: anywhere; font-size: .88rem; }
+.attribution a { color: var(--accent); }
+.card-back-snippet .tune-tab-svg { min-width: 0; height: auto; }

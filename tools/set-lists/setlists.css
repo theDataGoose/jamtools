@@ -197,3 +197,17 @@
 .tune-row-actions button:disabled { opacity: 0.35; cursor: default; }
 
 .tune-row-actions .remove-btn:hover:not(:disabled) { border-color: #c0463a; color: #c0463a; }
+
+.create-list-form input, .detail-name-input { min-width: 0; }
+.detail-header { flex-wrap: wrap; }
+.detail-name-input { flex-basis: 140px; }
+.detail-name-input, .create-list-form input, .delete-list-btn, .back-btn, .create-list-form button { min-height: 44px; }
+.list-tile-delete { width: 44px; height: 44px; top: 4px; right: 4px; }
+.tune-row-actions button { width: 44px; height: 44px; }
+.tune-row-info a { white-space: normal; overflow-wrap: anywhere; }
+.tune-row-info { flex: 1; }
+@media (max-width: 430px) {
+  .tune-row { flex-wrap: wrap; }
+  .tune-row-info { flex-basis: 100%; }
+  .tune-row-actions { margin-left: auto; }
+}

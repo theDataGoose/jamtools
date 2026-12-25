@@ -5,7 +5,7 @@
 // values) rather than assuming a fixed string count, so callers pick an
 // instrument once and every function here follows it.
 import { midiNumber, noteFromMidi } from './notes.js';
-import { buildScale } from './keys.js';
+import { buildScale, scaleNoteSequence } from './keys.js';
 
 export const INSTRUMENTS = {
   mandolin: {
@@ -238,4 +238,19 @@ export function pickTabPositions(instrument, midiSequence, maxFret = instrument.
   if (!best) best = { ...attemptSequence(instrument, midiSequence, maxFret, 0), globalShift: 0 };
 
   return { positions: best.positions, globalShiftOctaves: best.globalShift / 12 };
+}
+
+
+// A scale must keep every interval. The general tune picker can rescue
+// individual notes by moving octaves, which would break this exercise.
+export function scaleExercise(instrument, tonic, type, octaves) {
+  const opens = openMidisFor(instrument);
+  const floor = opens[0];
+  const ceiling = opens.at(-1) + instrument.fullMaxFret;
+  const start = scaleNoteSequence(tonic, type, { floor })[0].midi;
+  const maxOctaves = Math.floor((ceiling - start) / 12);
+  const numOctaves = Math.max(1, Math.min(maxOctaves, octaves));
+  const notes = scaleNoteSequence(tonic, type, { floor, numOctaves });
+  const positions = attemptSequence(instrument, notes.map(n => n.midi), instrument.fullMaxFret, 0).positions;
+  return { notes, positions, numOctaves, maxOctaves };
 }

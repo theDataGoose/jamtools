@@ -34,20 +34,20 @@
     </fieldset>
   </div>
 
-  <div class="flashcard" tabindex="0">
-    <div class="card-inner" id="card-inner">
-      <div class="card-face card-front">
-        <div id="card-front-content"></div>
-      </div>
-      <div class="card-face card-back">
-        <div id="card-back-content"></div>
-        <div id="note-name" class="note-name"></div>
-      </div>
-    </div>
-  </div>
+  <button class="flashcard" type="button" aria-label="Reveal answer">
+    <span class="card-inner" id="card-inner">
+      <span class="card-face card-front">
+        <span id="card-front-content"></span>
+      </span>
+      <span class="card-face card-back">
+        <span id="card-back-content"></span>
+        <span id="note-name" class="note-name"></span>
+      </span>
+    </span>
+  </button>
 
   <p id="card-prompt" class="card-prompt">Click the card, or press Space</p>
 </main>
-<script type="module" src="flashcards.js"></script>
+<script src="../../js/start.js" data-module="flashcards.js"></script>
 </body>
 </html>

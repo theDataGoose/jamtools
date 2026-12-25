@@ -2,104 +2,116 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Tune Importer — Jam Tools</title>
 <link rel="stylesheet" href="../../css/shell.css" />
 <link rel="stylesheet" href="importer.css" />
 </head>
 <body>
-<header class="shell-header">
-  <a href="../../index.html">&larr; Jam Tools</a>
-  <h1>Tune Importer</h1>
-</header>
-<main>
-  <p class="intro">
-    Search <a href="https://thesession.org" target="_blank" rel="noopener">thesession.org</a>
-    for a tune and convert it to tab.
-  </p>
+<div id="finder">
+  <header class="shell-header">
+    <a href="../../index.html">← Jam Tools</a>
+    <h1>Tune Importer</h1>
+  </header>
+  <main>
+    <p class="intro">Find a tune on <a href="https://thesession.org" target="_blank" rel="noopener">The Session</a> to play by ear, tab or staff.</p>
+    <form id="search-form" class="search-form">
+      <input id="search-input" type="search" placeholder="Tune name, e.g. Cooley’s" aria-label="Tune name" autocomplete="off" required disabled />
+      <button type="submit" disabled>Search</button>
+    </form>
+    <p id="status" class="status" role="status" hidden></p>
+    <ul id="results-list" class="results-list"></ul>
+    <a id="return-list" href="../set-lists/index.html">My set lists →</a>
+  </main>
+</div>
 
-  <form id="search-form" class="search-form">
-    <input id="search-input" type="text" placeholder="Tune name, e.g. Cooley's" autocomplete="off" />
-    <button type="submit">Search</button>
-  </form>
-
-  <div id="status" class="status" hidden></div>
-
-  <ul id="results-list" class="results-list"></ul>
-
-  <div id="setlist-nav" class="setlist-nav" hidden>
-    <button id="setlist-prev-btn" type="button">&#8592; Prev</button>
-    <span id="setlist-nav-label" class="setlist-nav-label"></span>
-    <button id="setlist-next-btn" type="button">Next &#8594;</button>
+<main id="practice" hidden>
+  <div class="tune-header">
+    <button id="back-btn" type="button" aria-label="Back to search">←</button>
+    <div class="tune-title">
+      <h1 id="tune-name"></h1>
+      <p id="tune-info"></p>
+    </div>
+    <button type="button" id="options-btn" aria-haspopup="dialog">Options</button>
   </div>
+  <nav id="setlist-nav" aria-label="Set list" hidden>
+    <button id="setlist-prev-btn" type="button">← Prev</button>
+    <a id="setlist-nav-label"></a>
+    <button id="setlist-next-btn" type="button">Next →</button>
+  </nav>
+  <div class="sections">
+    <div id="parts" role="group" aria-label="Practice section"></div>
+    <button type="button" id="pick-bars" aria-pressed="false">Select bars</button>
+  </div>
+  <div class="location">
+    <span id="range-label" role="status"></span>
+    <strong id="bar-label"></strong>
+  </div>
+  <div class="notices"><div id="warning" class="status-error" role="alert" hidden></div><div id="fingering" role="status" hidden></div></div>
+  <div class="score-pane">
+    <div id="tab-output" tabindex="0" aria-label="Music, tap a measure to start there">
+      <div id="score"></div>
+      <p id="attribution" class="attribution" hidden></p>
+    </div>
+    <button id="follow" type="button" hidden>Follow music ↓</button>
+  </div>
+  <div id="playback-panel" class="playback-panel">
+    <input id="scrub-input" aria-label="Position within selection" type="range" min="0" max="1000" value="0" step="1" />
+    <div class="toggles">
+      <label><input id="loop-toggle" type="checkbox" />Loop</label>
+      <label><input id="count-toggle" type="checkbox" checked />Count-in</label>
+      <label><input id="sound-toggle" type="checkbox" checked />Sound</label>
+    </div>
+    <div class="transport">
+      <div class="tempo">
+        <button id="slower" type="button" aria-label="5 BPM slower">−</button>
+        <label><input id="bpm-input" type="number" inputmode="numeric" min="20" max="300" step="1" aria-label="Tempo in beats per minute" /><span id="beat-unit">BPM</span></label>
+        <button id="faster" type="button" aria-label="5 BPM faster">+</button>
+      </div>
+      <button id="restart-btn" type="button" aria-label="Back to start" title="Back to start">⏮</button>
+      <button id="play-btn" type="button">▶ Play</button>
+    </div>
+  </div>
+</main>
 
-  <div id="settings-panel" class="settings-panel-block" hidden>
-    <h2 id="tune-name"></h2>
-    <p><a id="tune-link" target="_blank" rel="noopener"></a></p>
-    <label class="setting">
-      <span>Instrument</span>
-      <select id="instrument-select">
+<dialog id="options" aria-labelledby="options-title">
+  <header><h2 id="options-title">Practice options</h2><button id="done" type="button">Done</button></header>
+  <div class="dialog-body">
+    <h3 id="full-name"></h3>
+    <div id="settings-panel" class="settings-panel-block">
+      <label class="setting">Setting<select id="setting-select"></select></label>
+      <label class="setting">Instrument<select id="instrument-select">
         <option value="mandolin">Mandolin</option>
         <option value="guitar">Guitar</option>
-      </select>
-    </label>
-    <label class="setting">
-      <span>Setting</span>
-      <select id="setting-select"></select>
-    </label>
-    <label class="setting">
-      <span>Notation</span>
-      <select id="notation-select">
+      </select></label>
+      <label class="setting">Notation<select id="notation-select">
         <option value="tab">Tab</option>
         <option value="staff">Staff notation</option>
-      </select>
-    </label>
-  </div>
-
-  <div id="setlist-panel" class="settings-panel-block" hidden>
-    <label class="setting">
-      <span>Add to set list</span>
-      <select id="setlist-select"></select>
-    </label>
-    <label class="setting" id="new-setlist-wrap" hidden>
-      <span>New list name</span>
-      <input id="new-setlist-name" type="text" placeholder="e.g. Tuesday Jam" autocomplete="off" />
-    </label>
-    <button id="add-to-setlist-btn" type="button">Add tune</button>
-    <span id="setlist-status" class="setlist-status" hidden></span>
-  </div>
-
-  <div id="octave-note" class="octave-note" hidden></div>
-
-  <div id="warning" class="warning" hidden></div>
-
-  <div id="playback-panel" class="playback-panel" hidden>
-    <div class="playback-controls">
-      <button id="play-btn" type="button">&#9654; Play</button>
-      <button id="restart-btn" type="button" title="Back to start">&#9198;</button>
-      <label class="setting bpm-setting">
-        <span>Tempo (BPM)</span>
-        <input id="bpm-input" type="number" min="20" max="300" step="1" />
-      </label>
-      <label class="setting sound-toggle">
-        <input id="sound-toggle" type="checkbox" checked />
-        <span>Sound</span>
-      </label>
+      </select></label>
+      <p id="octave-note" hidden></p>
     </div>
-    <input id="scrub-input" class="scrub-input" type="range" min="0" max="1000" value="0" step="1" />
+    <div id="setlist-panel" class="settings-panel-block">
+      <label class="setting">Add to set list<select id="setlist-select"></select></label>
+      <label class="setting" id="new-setlist-wrap" hidden>New list name
+        <input id="new-setlist-name" type="text" placeholder="e.g. Tuesday Jam" autocomplete="off" />
+      </label>
+      <button id="add-to-setlist-btn" type="button">Add tune</button>
+      <span id="setlist-status" role="status" hidden></span>
+    </div>
+    <details id="part-editor">
+      <summary>Adjust detected parts</summary>
+      <p>Choose the first and last written bars for each part.</p>
+      <form id="edit-parts"><div id="part-fields"></div>
+        <button type="submit">Save parts</button>
+        <button type="button" id="reset-parts">Reset parts</button>
+      </form>
+    </details>
+    <p id="options-status" role="status" hidden></p>
+    <p><a href="../set-lists/index.html">My set lists</a> · <a id="tune-link" target="_blank" rel="noopener">View on The Session</a></p>
+    <a href="../../index.html">← Jam Tools</a>
   </div>
-
-  <div id="tab-output" class="tab-output"></div>
-
-  <div id="setlist-nav-bottom" class="setlist-nav" hidden>
-    <button id="setlist-prev-btn-bottom" type="button">&#8592; Prev</button>
-    <span id="setlist-nav-label-bottom" class="setlist-nav-label"></span>
-    <button id="setlist-next-btn-bottom" type="button">Next &#8594;</button>
-  </div>
-
-  <p id="attribution" class="attribution" hidden></p>
-</main>
+</dialog>
 <script src="../../js/lib/abcjs-basic-min.js"></script>
-<script type="module" src="importer.js"></script>
+<script src="../../js/start.js" data-module="importer.js"></script>
 </body>
 </html>

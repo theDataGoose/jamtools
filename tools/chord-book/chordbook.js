@@ -3,12 +3,14 @@ import {
   chordTones, findVoicings, voicingMidis, voicingBaseFret, renderChordDiagramSVG,
 } from '../../js/core/chords.js';
 import { instrumentById, INSTRUMENT_STORAGE_KEY } from '../../js/core/fretboard.js';
-import { playChord } from '../../js/core/audio.js';
+import { reportSaveErrors, read, write } from '../../js/core/storage.js';
+import { playChord, stopAll } from '../../js/core/audio.js';
 import {
   getChordSets, createChordSet, renameChordSet, deleteChordSet,
   addChordToSet, removeChordFromSet, moveChordInSet,
 } from '../../js/core/chordsets.js';
 
+const edit = reportSaveErrors(document.querySelector('main'));
 const STORAGE_PREFIX = 'mandolin.chordBook.';
 const NEW_SET_VALUE = '__new__';
 
@@ -35,10 +37,10 @@ let current = null;
 let currentVoicings = [];
 
 function store(key, value) {
-  try { localStorage.setItem(STORAGE_PREFIX + key, value); } catch { /* ignore */ }
+  write(STORAGE_PREFIX + key, value);
 }
 function recall(key) {
-  try { return localStorage.getItem(STORAGE_PREFIX + key); } catch { return null; }
+  return read(STORAGE_PREFIX + key);
 }
 
 function escapeHtml(text) {
@@ -95,6 +97,12 @@ function syncChips() {
   for (const chip of qualityChips.children) {
     chip.classList.toggle('active', !!current && chip.dataset.quality === current.quality.id);
   }
+  for (const row of [rootChips, qualityChips]) {
+    const active = row.querySelector('.active');
+    if (active && row.scrollWidth > row.clientWidth) {
+      row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+    }
+  }
 }
 
 // --- Search -----------------------------------------------------------------
@@ -112,14 +120,19 @@ searchInput.addEventListener('input', () => {
   if (parsed) {
     searchStatus.hidden = true;
     selectChord(parsed.root, parsed.quality, parsed.bass, { fromInput: true });
-  } else if (searchInput.value.trim()) {
-    searchStatus.hidden = false;
+  } else {
+    current = null;
+    currentVoicings = [];
+    voicingGrid.replaceChildren();
+    chordName.textContent = chordInfo.textContent = '';
+    syncChips();
+    searchStatus.hidden = !searchInput.value.trim();
     searchStatus.textContent = `Don't recognise "${searchInput.value.trim()}" yet - try something like G, Am7, B♭maj7, Edim7 or D/F♯.`;
   }
 });
 
 instrumentSelect.addEventListener('change', () => {
-  try { localStorage.setItem(INSTRUMENT_STORAGE_KEY, instrumentSelect.value); } catch { /* ignore */ }
+  write(INSTRUMENT_STORAGE_KEY, instrumentSelect.value);
   renderVoicings();
 });
 
@@ -159,7 +172,7 @@ function renderVoicings() {
     card.querySelector('.play-btn').addEventListener('click', play);
     const saveBtn = card.querySelector('.save-btn');
     saveBtn.dataset.index = i;
-    saveBtn.addEventListener('click', () => saveVoicing(v, saveBtn));
+    saveBtn.addEventListener('click', edit(() => saveVoicing(v, saveBtn)));
     voicingGrid.appendChild(card);
   });
   refreshSaveButtons();
@@ -213,14 +226,14 @@ function promptNewSet() {
   return set;
 }
 
-targetSetSelect.addEventListener('change', () => {
+targetSetSelect.addEventListener('change', edit(() => {
   if (targetSetSelect.value === NEW_SET_VALUE) {
     if (!promptNewSet()) refreshTargetSelect();
   } else {
     store('targetSet', targetSetSelect.value);
   }
   refreshSaveButtons();
-});
+}));
 
 function saveVoicing(v, button) {
   let setId = targetSetSelect.value;
@@ -257,6 +270,7 @@ function refreshSaveButtons() {
 // --- Sets view --------------------------------------------------------------
 
 function renderSets() {
+  stopThrough();
   const sets = getChordSets();
   setsEmpty.hidden = sets.length > 0;
   setsList.innerHTML = '';
@@ -276,22 +290,24 @@ function renderSets() {
       <div class="chord-grid"></div>
       ${set.chords.length ? '' : '<p class="empty-message">Empty - go to <em>Find chords</em>, pick this set under “Save to”, and hit <strong>+ Save</strong>.</p>'}`;
 
-    panel.querySelector('[data-act="rename"]').addEventListener('click', () => {
+    panel.querySelector('[data-act="rename"]').addEventListener('click', edit(() => {
       const name = window.prompt('Rename chord set:', set.name);
       if (name && name.trim()) {
         renameChordSet(set.id, name.trim().slice(0, 60));
         renderSets();
         refreshTargetSelect();
       }
-    });
-    panel.querySelector('[data-act="delete"]').addEventListener('click', () => {
+    }));
+    panel.querySelector('[data-act="delete"]').addEventListener('click', edit(() => {
       if (!window.confirm(`Delete the chord set "${set.name}"? This can't be undone.`)) return;
       deleteChordSet(set.id);
       renderSets();
       refreshTargetSelect();
       refreshSaveButtons();
-    });
-    panel.querySelector('[data-act="play-all"]').addEventListener('click', () => playThrough(set));
+    }));
+    const playAll = panel.querySelector('[data-act="play-all"]');
+    playAll.disabled = !set.chords.length;
+    playAll.addEventListener('click', () => playThrough(set, playAll));
 
     const grid = panel.querySelector('.chord-grid');
     set.chords.forEach((chord, i) => grid.appendChild(savedChordCard(set, chord, i)));
@@ -319,17 +335,19 @@ function savedChordCard(set, chord, index) {
       <button type="button" data-act="look" title="Show all ${escapeHtml(chord.name)} voicings">🔍</button>
       <button type="button" data-act="remove" class="danger" aria-label="Remove">✕</button>
     </div>`;
-  card.querySelector('.diagram-btn').addEventListener('click', () => playChord(midis));
-  card.querySelector('[data-act="left"]').addEventListener('click', () => { moveChordInSet(set.id, index, -1); renderSets(); });
-  card.querySelector('[data-act="right"]').addEventListener('click', () => { moveChordInSet(set.id, index, 1); renderSets(); });
-  card.querySelector('[data-act="remove"]').addEventListener('click', () => {
+  card.querySelector('.diagram-btn').addEventListener('click', () => { stopThrough(); playChord(midis); });
+  card.querySelector('[data-act="left"]').addEventListener('click', edit(() => { moveChordInSet(set.id, index, -1); renderSets(); }));
+  card.querySelector('[data-act="right"]').addEventListener('click', edit(() => { moveChordInSet(set.id, index, 1); renderSets(); }));
+  card.querySelector('[data-act="remove"]').addEventListener('click', edit(() => {
+    if (!window.confirm('Remove ' + chord.name + ' from this set?')) return;
     removeChordFromSet(set.id, index);
     renderSets();
     refreshTargetSelect();
     refreshSaveButtons();
-  });
+  }));
   card.querySelector('[data-act="look"]').addEventListener('click', () => {
     instrumentSelect.value = chord.instrumentId;
+    write(INSTRUMENT_STORAGE_KEY, chord.instrumentId);
     targetSetSelect.value = set.id;
     store('targetSet', set.id);
     selectChord({ letter: root.letter, accidental: root.accidental }, quality, chord.bass || null);
@@ -339,12 +357,25 @@ function savedChordCard(set, chord, index) {
 }
 
 let playThroughTimer = null;
-function playThrough(set) {
+let playingButton = null;
+function stopThrough() {
+  if (!playingButton) return;
   clearTimeout(playThroughTimer);
+  stopAll();
+  playingButton.textContent = '▶ Play through';
+  playingButton = null;
+}
+
+function playThrough(set, button) {
+  const wasPlaying = playingButton === button;
+  stopThrough();
+  if (wasPlaying) return;
+  playingButton = button;
+  button.textContent = '■ Stop';
   const chords = set.chords;
   let i = 0;
   const step = () => {
-    if (i >= chords.length) return;
+    if (i >= chords.length) return stopThrough();
     const c = chords[i++];
     playChord(voicingMidis(instrumentById(c.instrumentId), c.frets), { seconds: 1.4 });
     playThroughTimer = setTimeout(step, 1300);
@@ -352,7 +383,7 @@ function playThrough(set) {
   step();
 }
 
-$('create-set-form').addEventListener('submit', (e) => {
+$('create-set-form').addEventListener('submit', edit((e) => {
   e.preventDefault();
   const input = $('new-set-name');
   const name = input.value.trim();
@@ -364,11 +395,12 @@ $('create-set-form').addEventListener('submit', (e) => {
   targetSetSelect.value = set.id;
   refreshSaveButtons();
   renderSets();
-});
+}));
 
 // --- Views ------------------------------------------------------------------
 
 function showView(view) {
+  stopThrough();
   $('view-find').hidden = view !== 'find';
   $('view-sets').hidden = view !== 'sets';
   for (const tab of document.querySelectorAll('.view-tab')) {
@@ -378,6 +410,7 @@ function showView(view) {
   }
   store('view', view);
   if (view === 'sets') renderSets();
+  else syncChips();
 }
 
 for (const tab of document.querySelectorAll('.view-tab')) {
@@ -386,8 +419,7 @@ for (const tab of document.querySelectorAll('.view-tab')) {
 
 // --- Init -------------------------------------------------------------------
 
-let savedInstrument = null;
-try { savedInstrument = localStorage.getItem(INSTRUMENT_STORAGE_KEY); } catch { /* ignore */ }
+const savedInstrument = read(INSTRUMENT_STORAGE_KEY);
 if (savedInstrument && instrumentById(savedInstrument).id === savedInstrument) instrumentSelect.value = savedInstrument;
 
 refreshTargetSelect();

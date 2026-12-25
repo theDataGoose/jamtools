@@ -1,265 +1,176 @@
-.intro { color: var(--muted); margin-bottom: 20px; }
-.intro a { color: var(--accent); }
-
-.search-form {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
+:root {
+  --tint: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  --edge: color-mix(in srgb, var(--accent) 48%, var(--panel));
 }
-
-.search-form input {
-  flex: 1;
-  font-size: 1rem;
-  padding: 8px 10px;
-}
-
-.search-form button {
-  padding: 8px 16px;
-  font-size: 0.95rem;
-  background: var(--accent);
-  color: var(--bg);
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.status {
-  color: var(--muted);
-  margin-bottom: 16px;
-}
-
-.status-error { color: #c0463a; }
-
-.results-list {
-  list-style: none;
-  margin: 0 0 24px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.result-item {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 10px 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 0.95rem;
-  color: var(--ink);
-  text-align: left;
-}
-
-.result-item:hover { border-color: var(--accent); }
-
-.result-type {
-  color: var(--muted);
-  font-size: 0.82rem;
-  text-transform: capitalize;
-}
-
-.setlist-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-}
-
-.setlist-nav button {
-  padding: 6px 12px;
-  font-size: 0.88rem;
-  background: none;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  border-radius: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.setlist-nav button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.setlist-nav button:disabled { opacity: 0.35; cursor: default; }
-
-.setlist-nav-label {
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.settings-panel-block {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 16px;
-}
-
-.settings-panel-block h2 {
-  margin: 0 0 4px;
-  font-size: 1.1rem;
-}
-
-.settings-panel-block .setting {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.85rem;
-  color: var(--muted);
-  margin-top: 10px;
-}
-
-#add-to-setlist-btn {
-  padding: 8px 16px;
-  font-size: 0.9rem;
-  background: var(--accent);
-  color: var(--bg);
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  margin-top: 12px;
-}
-
-.setlist-status {
-  display: block;
-  margin-top: 8px;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.playback-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.playback-controls {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.playback-panel button {
-  padding: 8px 14px;
-  font-size: 0.95rem;
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.playback-panel button:hover { border-color: var(--accent); }
-
-.bpm-setting {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.bpm-setting input {
-  width: 70px;
-  padding: 6px 8px;
-  font-size: 0.95rem;
-}
-
-.sound-toggle {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.85rem;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.sound-toggle input {
-  cursor: pointer;
-}
-
-.scrub-input {
-  width: 100%;
+a { color: var(--accent); }
+button, input, select, summary {
+  min-height: 44px;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
   accent-color: var(--accent);
-  cursor: pointer;
 }
-
-.tab-output-wrap {
-  position: relative;
-}
-
-/* left/top/height are set by core/playback.js as it moves across the
-   (now fully visible, no-scroll-needed) wrapped notation. */
-.playhead {
-  position: absolute;
-  width: 2px;
-  background: var(--accent);
-  pointer-events: none;
-  opacity: 0.85;
-  transition: left 0.05s linear;
-}
-
-.warning {
-  background: #4a3320;
-  color: #f0c896;
-  border-radius: 8px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  font-size: 0.88rem;
-}
-
-/* Neutral/informational, unlike .warning above - this reports a deliberate
-   register choice (the whole tune shown an octave lower for a comfortable
-   fretting range), not a problem. */
-.octave-note {
-  background: var(--panel);
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  font-size: 0.88rem;
-}
-
-.tab-output {
-  margin-bottom: 12px;
-}
-
-.tab-scroll {
-  overflow-x: auto;
+button, input:not([type=range],[type=checkbox]), select {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 12px 4px;
+  padding: 8px 12px;
 }
+button, summary, select, input[type=range] { cursor: pointer; touch-action: manipulation; }
+button { font-size: .92rem; font-weight: 550; min-width: 44px; }
+button:disabled { opacity: .4; cursor: default; }
+button:active:not(:disabled) { background-color: var(--tint); }
+@media (hover: hover) { button:hover:not(:disabled) { border-color: var(--accent); } }
+#play-btn, .search-form button, #done, #add-to-setlist-btn, #follow {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+.intro, .status, .result-type, .setting, #octave-note { color: var(--muted); }
+.status-error { color: light-dark(#9e3228,#ffab9c); }
+.search-form, .result-item { display: flex; gap: 8px; }
+.search-form input { flex: 1; }
+.results-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.result-item { width: 100%; align-items: baseline; justify-content: space-between; text-align: left; }
+.result-type { font-size: .86rem; text-transform: capitalize; }
 
-/* Safety net, not the primary fix (see computeMaxRowWidth in
-   core/responsive.js) - if a row ever ends up wider than its container
-   anyway (an unusually busy single measure, say), scale it down to fit
-   instead of overflowing the viewport. */
+#practice {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: max(8px, env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+.tune-header, #setlist-nav, .sections, .location, dialog header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.tune-header { padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+#back-btn { font-size: 1.25rem; padding: 4px; }
+.tune-title { flex: 1; min-width: 0; }
+.tune-title h1, .tune-title p, .location span, #setlist-nav a {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+.tune-title h1 { font-size: 1.25rem; letter-spacing: -.025em; }
+.tune-title p { color: var(--muted); font-size: .82rem; margin-top: 3px; }
+#setlist-nav { font-size: .84rem; }
+#setlist-nav a { padding: 12px 0; }
+#setlist-nav button { white-space: nowrap; flex-shrink: 0; background: transparent; border: none; padding-inline: 3px; }
+.sections { margin-top: 8px; }
+#parts { display: flex; overflow-x: auto; gap: 5px; padding: 2px; scrollbar-width: thin; }
+.sections button { white-space: nowrap; padding-inline: 10px; flex-shrink: 0; }
+#parts button[aria-pressed=true], #pick-bars[aria-pressed=true] {
+  border-color: var(--accent); background: var(--accent); color: var(--bg);
+}
+.location { padding: 8px 2px; font-size: .82rem; color: var(--muted); }
+.location strong { color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.notices { font-size: .85rem; }
+.notices > div { padding: 4px; }
+.score-pane { position: relative; min-height: 110px; flex: 1; }
+#practice #tab-output {
+  position: absolute; inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+}
+#score, .scale-score { position: relative; margin: 0 auto; }
 .tune-tab-svg { display: block; max-width: 100%; height: auto; }
-
-/* Bar lines, repeat dots, fret numbers and the rest of the engraving
-   vocabulary are styled in css/shell.css - notation.js is shared core, so
-   its styles belong in the stylesheet every tool loads rather than here. */
-
-.attribution {
-  font-size: 0.78rem;
-  color: var(--muted);
+#score .measure-number { font-weight: 650; font-size: 12px; }
+#score .tab-clef { font-size: 12px; }
+#score .bar-hit {
+  position: absolute;
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0;
+  background: transparent;
+  min-width: 0; min-height: 0;
+  border-bottom: 1px solid var(--line);
 }
-
-.attribution a { color: var(--accent); }
+#score .bar-hit.in-range { background: color-mix(in srgb,var(--accent) 6%,transparent); }
+#score:not(.selecting) .bar-hit.current, #score .bar-hit.anchor {
+  background: color-mix(in srgb,var(--accent) 13%,transparent);
+  box-shadow: inset 4px 0 var(--accent);
+}
+#score .bar-hit.anchor, #score .bar-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.playhead {
+  position: absolute; pointer-events: none; border-radius: 5px;
+  background: color-mix(in srgb,var(--accent) 17%,transparent);
+  border-bottom: 3px solid var(--accent);
+}
+#follow { position: absolute; bottom: 8px; right: 10px; }
+.attribution { margin: 12px; font-size: .78rem; color: var(--muted); }
+.playback-panel { display: grid; gap: 7px; }
+#scrub-input { margin: 0; width: 100%; min-height: 30px; touch-action: pan-y; }
+.toggles, .transport { display: grid; gap: 7px; }
+.toggles { grid-template-columns: 1fr 1.18fr 1fr; }
+.toggles label {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: .9rem; font-weight: 550;
+  min-height: 44px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+}
+.toggles label:has(:checked) { background: var(--tint); color: var(--accent); border-color: var(--edge); }
+.toggles input { min-height: 0; margin: 0; width: 16px; height: 16px; }
+.transport { grid-template-columns: minmax(144px, 1.45fr) 46px minmax(90px, 1fr); }
+#play-btn { padding: 6px; font-size: 1.04rem; font-weight: 650; }
+#restart-btn { font-size: 1.2rem; padding: 2px; }
+.tempo {
+  display: grid; grid-template-columns: 1fr 56px 1fr;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); min-height: 55px;
+}
+.tempo label { display: grid; align-content: center; text-align: center; }
+.tempo button { border: none; font-size: 1.45rem; padding: 0; color: var(--accent); }
+#bpm-input {
+  border: none; border-radius: 4px; font: inherit; font-size: 1.23rem; font-weight: 650;
+  min-height: 0; padding: 0; text-align: center; appearance: textfield; width: 100%;
+}
+#bpm-input::-webkit-inner-spin-button, #bpm-input::-webkit-outer-spin-button { appearance: none; }
+.tempo span { font-size: .7rem; font-weight: 600; color: var(--muted); }
+dialog {
+  background: var(--bg); color: var(--ink); border: none; border-radius: 16px;
+  width: min(440px, 96vw); padding: 0; max-height: 90dvh;
+}
+dialog::backdrop { background: rgb(18 13 9 / .45); }
+dialog header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 16px; }
+dialog h2 { font-size: 1.12rem; margin: 0; }
+.dialog-body { padding: 0 16px 20px; overflow-wrap: anywhere; }
+.settings-panel-block { display: grid; gap: 12px; margin-bottom: 12px; }
+.setting { display: flex; flex-direction: column; gap: 4px; font-size: .86rem; min-width: 0; }
+.setting input, .setting select, #part-fields input { color: var(--ink); font-size: 1rem; width: 100%; }
+#part-fields > div { display: grid; gap: 6px; grid-template-columns: 1.4fr 1fr 1fr; margin-bottom: 10px; }
+#octave-note { font-size: .88rem; margin: 0; }
+summary { padding-top: 12px; font-weight: 600; }
+.scale-settings { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.scale-settings .setting:nth-child(3) { grid-column: span 2; }
+.scale-main { padding-top: 15px; }
+.scale-score { background: var(--panel); border-radius: 12px; }
+.scale-main .playback-panel { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 max(8px,env(safe-area-inset-bottom)); }
+@media (max-width: 359px) {
+  .sections { gap: 3px; }
+  .sections button { padding-inline: 5px; font-size: .85rem; }
+  #parts { gap: 2px; }
+  .location { font-size: .77rem; }
+  .toggles label { font-size: .82rem; gap: 4px; }
+  .tune-title h1 { font-size: 1.04rem; }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  #practice { display: grid; grid-template-columns: minmax(0,1fr) 222px; grid-template-rows: auto auto auto minmax(0,1fr); column-gap: 12px; max-width: 1040px; }
+  .tune-header { grid-column: 1; grid-row: 1; border: 0; padding: 0; }
+  #setlist-nav { grid-column: 2; grid-row: 1; }
+  .location { grid-column: 2; grid-row: 2; }
+  .sections { margin-top: 0; grid-column: 1; grid-row: 2; }
+  .notices { grid-column: 1 / -1; grid-row: 3; }
+  .score-pane { grid-column: 1; grid-row: 4; min-height: 0; }
+  #practice .playback-panel { grid-column: 2; grid-row: 4; align-content: end; }
+  #practice .transport { grid-template-columns: 46px 1fr; }
+  #practice .tempo { grid-column: 1 / -1; min-height: 46px; }
+  #practice .toggles label { flex-direction: column; font-size: .75rem; gap: 2px; }
+}

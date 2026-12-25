@@ -10,13 +10,17 @@
 // Web Audio notes are scheduled at fixed future timestamps and can't be
 // retimed once started, so a tempo change or a seek means: cancel every
 // still-pending note and reschedule the remainder from the new position.
-// Whatever calls scheduleFrom() is responsible for doing that (see
-// importer.js), this module just exposes schedule/stop.
+// The playback controller starts a fresh short scheduling window after edits.
 
 let audioCtx = null;
 let masterOut = null;
 let noiseBuffer = null;
-let scheduledOscillators = [];
+const scheduledOscillators = new Set();
+
+function track(node) {
+  scheduledOscillators.add(node);
+  node.onended = () => scheduledOscillators.delete(node);
+}
 
 function ensureContext() {
   if (!audioCtx) {
@@ -66,7 +70,7 @@ export function stopAll() {
       // Already stopped/ended - fine to ignore.
     }
   }
-  scheduledOscillators = [];
+  scheduledOscillators.clear();
 }
 
 // Two oscillators a few cents apart, not one - a mandolin note is actually a
@@ -97,7 +101,7 @@ function scheduleNote(ctx, midi, when, dur) {
   pick.connect(pickFilter).connect(pickGain).connect(masterOut);
   pick.start(when);
   pick.stop(when + 0.03);
-  scheduledOscillators.push(pick);
+  track(pick);
 
   // Tone body: sawtooth (richer harmonics than a triangle for the filter
   // below to actually shape) through a lowpass filter that starts bright
@@ -144,29 +148,82 @@ function scheduleNote(ctx, midi, when, dur) {
     osc.connect(filter);
     osc.start(when);
     osc.stop(when + dur + 0.02);
-    scheduledOscillators.push(osc);
+    track(osc);
   }
 }
 
-// timeline: the same array core/notation.js hands back from
-// renderTuneTabSVG (xStart/xEnd/beatStart/beatEnd, plus `midi` on note
-// entries) - reusing it means audio timing can never drift from what's
-// drawn on screen, since both read the same beat positions.
+// Keep the written timeline intact for the cursor. Only the sound stream
+// joins tied notes, including ties across a bar line.
+export function audioEvents(timeline) {
+  const notes = [];
+  for (const seg of timeline) {
+    const prev = notes.at(-1);
+    if (seg.midi == null) continue;
+    if (seg.tieEnd && prev?.tieStart && seg.midi === prev.midi && seg.beatStart === prev.beatEnd) {
+      prev.beatEnd = seg.beatEnd;
+      prev.tieStart = seg.tieStart;
+    } else notes.push({ ...seg });
+  }
+  return notes;
+}
+
+// Return a clock tied to the actual output. Schedule a short distance ahead
+// so long tunes don't allocate thousands of nodes at once. The next loop
+// uses the same clock as this one, with no extra delay at the seam.
+export function startTrack(timeline, fromBeat, bpm, loop) {
+  stopAll();
+  const ctx = ensureContext();
+  const origin = ctx.currentTime + 0.04;
+  const seconds = 60 / bpm;
+  const length = timeline.at(-1).beatEnd;
+  const notes = audioEvents(timeline);
+  const clock = () => fromBeat + Math.max(0, ctx.currentTime - origin) / seconds;
+  const at = beat => origin + (beat - fromBeat) * seconds;
+  let count = Math.ceil(fromBeat);
+  let offset = 0;
+  let index = 0;
+  function fill() {
+    const now = clock();
+    const limit = now + 0.45 / seconds;
+    while (count < 0 && count < limit) {
+      if (count >= now - 0.05) scheduleNote(ctx, count === fromBeat ? 84 : 76, Math.max(ctx.currentTime, at(count)), 0.075);
+      count++;
+    }
+    if (!notes.length || !(length > 0)) return;
+    if (loop && now >= offset + length) {
+      offset = Math.floor(now / length) * length;
+      index = 0;
+    }
+    while (true) {
+      if (index >= notes.length) {
+        if (!loop) return;
+        offset += length;
+        index = 0;
+      }
+      const note = notes[index];
+      const start = Math.max(note.beatStart + offset, now);
+      if (start > limit) return;
+      index++;
+      const remaining = note.beatEnd + offset - start;
+      if (remaining > 0.001) {
+        scheduleNote(ctx, note.midi, at(start), Math.max(0.012, remaining * seconds * 0.92));
+      }
+    }
+  }
+  fill();
+  return { clock, fill };
+}
+
+// Ear-training snippets are short enough to schedule in one go.
 export function scheduleFrom(timeline, fromBeat, bpm) {
   stopAll();
   const ctx = ensureContext();
-  const startTime = ctx.currentTime + 0.05;
-  const secondsPerBeat = 60 / bpm;
-
-  for (const seg of timeline) {
-    if (seg.midi == null || seg.beatEnd <= fromBeat) continue;
-
-    const noteStartBeat = Math.max(seg.beatStart, fromBeat);
-    const beatOffset = noteStartBeat - fromBeat;
-    const durationBeats = seg.beatEnd - seg.beatStart;
-    const when = startTime + beatOffset * secondsPerBeat;
-    const dur = Math.max(0.05, durationBeats * secondsPerBeat * 0.85); // slight gap for articulation
-    scheduleNote(ctx, seg.midi, when, dur);
+  const origin = ctx.currentTime + 0.04;
+  for (const note of audioEvents(timeline)) {
+    if (note.beatEnd <= fromBeat) continue;
+    const start = Math.max(fromBeat, note.beatStart);
+    scheduleNote(ctx, note.midi, origin + (start - fromBeat) * 60 / bpm,
+      Math.max(0.012, (note.beatEnd - start) * 60 / bpm * 0.92));
   }
 }
 

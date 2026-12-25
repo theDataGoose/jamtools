@@ -5,28 +5,16 @@
 // Unlike a saved tune, a saved chord *is* instrument-specific - a fret
 // array only means something on the instrument it was found for - so each
 // entry records its instrument id.
+import { loadCollection, saveCollection, generateId } from './storage.js';
+
 const STORAGE_KEY = 'mandolin.chordSets';
 
 function loadAll() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return loadCollection(STORAGE_KEY);
 }
 
-function saveAll(sets) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sets));
-  } catch {
-    // Storage full/unavailable - skip persisting rather than crash.
-  }
-}
-
-function generateId() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+function saveAll(items) {
+  saveCollection(STORAGE_KEY, items);
 }
 
 export function getChordSets() {
@@ -44,7 +32,7 @@ export function createChordSet(name) {
 export function renameChordSet(id, name) {
   const sets = loadAll();
   const set = sets.find((s) => s.id === id);
-  if (!set) return;
+  if (!set) throw new Error('This chord set no longer exists.');
   set.name = name;
   saveAll(sets);
 }
@@ -58,7 +46,7 @@ export function deleteChordSet(id) {
 export function addChordToSet(setId, chordRef) {
   const sets = loadAll();
   const set = sets.find((s) => s.id === setId);
-  if (!set) return false;
+  if (!set) throw new Error('This chord set no longer exists.');
   const key = chordKey(chordRef);
   if (set.chords.some((c) => chordKey(c) === key)) return false;
   set.chords.push({ ...chordRef, addedAt: Date.now() });
@@ -69,7 +57,7 @@ export function addChordToSet(setId, chordRef) {
 export function removeChordFromSet(setId, index) {
   const sets = loadAll();
   const set = sets.find((s) => s.id === setId);
-  if (!set) return;
+  if (!set) throw new Error('This chord set no longer exists.');
   set.chords.splice(index, 1);
   saveAll(sets);
 }
@@ -77,7 +65,7 @@ export function removeChordFromSet(setId, index) {
 export function moveChordInSet(setId, index, direction) {
   const sets = loadAll();
   const set = sets.find((s) => s.id === setId);
-  if (!set) return;
+  if (!set) throw new Error('This chord set no longer exists.');
   const target = index + direction;
   if (target < 0 || target >= set.chords.length) return;
   [set.chords[index], set.chords[target]] = [set.chords[target], set.chords[index]];

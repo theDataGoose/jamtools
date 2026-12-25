@@ -1,165 +1,149 @@
-// Shared "walk through a beat-positioned timeline over time" controller:
-// play/pause/restart, a tempo-adjustable clock, a scrubber, and Web Audio
-// playback kept in sync with a scrolling tab display. Used by any tool that
-// needs this (tune importer, scale practice); ear training's one-shot
-// replay needs are simple enough to just call core/audio.js directly.
 import * as audio from './audio.js';
 
-const TICK_MS = 50; // 20fps - smooth enough for scroll-following, and unlike
-                     // requestAnimationFrame, setInterval keeps firing when
-                     // the tab loses visibility (e.g. the user alt-tabs
-                     // briefly mid-practice), so playback doesn't just freeze.
+export function validTempo(value, fallback = 80) {
+  const bpm = Number(value);
+  return Number.isFinite(bpm) && bpm > 0 ? Math.max(20, Math.min(300, Math.round(bpm))) : fallback;
+}
 
-export function createPlaybackController({ playBtn, restartBtn, bpmInput, soundToggle, scrubInput, playheadOffset = 48 }) {
-  let scrollDiv = null;
-  let playheadEl = null;
+export function createPlaybackController({
+  playBtn, restartBtn, bpmInput, soundToggle, scrubInput, loopToggle, countToggle,
+  onPosition, onTempo, onError,
+}) {
   let timeline = [];
-  let totalBeats = 0;
-  let isPlaying = false;
-  let currentBeat = 0;
-  let lastTickMs = null;
-  let intervalId = null;
-  let scrubbing = false;
-  let wasPlayingBeforeScrub = false;
+  let bpm = validTempo(bpmInput.value);
+  let length = 0;
+  let countIn = 0;
+  let beat = 0;
+  let timer = null;
+  let track = null;
+  let resumeAfterScrub = false;
 
-  function currentBpm() {
-    return Number(bpmInput.value) || 120;
+  function draw() {
+    const index = timeline.findIndex(s => s.beatEnd > beat + 1e-8);
+    const segment = timeline[index === -1 ? timeline.length - 1 : index];
+    if (segment) onPosition?.(segment, beat, timer != null);
+    if (scrubInput) scrubInput.value = length ? Math.round(Math.max(0, beat) / length * 1000) : 0;
   }
 
-  // Interpolates x within whichever timeline segment contains `beat`, and
-  // carries along that segment's row position - rowTop/rowHeight are only
-  // present when the timeline came from a wrapped (multi-row) renderer, so
-  // a caller using plain horizontal scrolling instead of a moving playhead
-  // just won't see them.
-  function positionForBeat(beat) {
-    for (const seg of timeline) {
-      if (beat >= seg.beatStart && beat <= seg.beatEnd) {
-        const span = seg.beatEnd - seg.beatStart;
-        const frac = span > 0 ? (beat - seg.beatStart) / span : 0;
-        return { x: seg.xStart + frac * (seg.xEnd - seg.xStart), rowTop: seg.rowTop, rowHeight: seg.rowHeight };
-      }
-    }
-    const last = timeline[timeline.length - 1];
-    return last ? { x: last.xEnd, rowTop: last.rowTop, rowHeight: last.rowHeight } : { x: 0 };
-  }
-
-  function moveToBeat(beat) {
-    currentBeat = beat;
-    const pos = positionForBeat(beat);
-    if (scrollDiv) scrollDiv.scrollLeft = Math.max(0, pos.x - playheadOffset);
-    if (playheadEl && pos.rowTop != null) {
-      playheadEl.style.left = `${pos.x}px`;
-      playheadEl.style.top = `${pos.rowTop}px`;
-      playheadEl.style.height = `${pos.rowHeight}px`;
-    }
-    if (scrubInput && totalBeats > 0) scrubInput.value = String(Math.round((beat / totalBeats) * 1000));
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    track = null;
+    audio.stopAll();
+    playBtn.textContent = '▶ Play';
+    playBtn.setAttribute('aria-label', 'Play');
   }
 
   function tick() {
-    const now = Date.now();
-    if (lastTickMs != null) {
-      const deltaMs = now - lastTickMs;
-      currentBeat += (deltaMs / 60000) * currentBpm();
+    if (!track) return;
+    track.fill();
+    beat = track.clock();
+    if (beat >= length) {
+      if (loopToggle?.checked) beat %= length;
+      else {
+        stop();
+        beat = length;
+      }
     }
-    lastTickMs = now;
+    draw();
+  }
 
-    if (currentBeat >= totalBeats) {
-      pausePlayback();
-      moveToBeat(totalBeats);
-      return;
+  function run() {
+    if (!length) return;
+    stop();
+    if (soundToggle.checked) {
+      try {
+        track = audio.startTrack(timeline, beat, bpm, !!loopToggle?.checked);
+      } catch {
+        soundToggle.checked = false;
+        onError?.('Audio unavailable. Following the score silently.');
+      }
     }
-    moveToBeat(currentBeat);
+    if (!track) {
+      const start = performance.now();
+      const from = beat;
+      track = { clock: () => from + (performance.now() - start) * bpm / 60000, fill() {} };
+    }
+    timer = setInterval(tick, 30);
+    playBtn.textContent = 'Ⅱ Pause';
+    playBtn.setAttribute('aria-label', 'Pause');
+    draw();
   }
 
-  function pausePlayback() {
-    isPlaying = false;
-    lastTickMs = null;
-    if (intervalId) clearInterval(intervalId);
-    intervalId = null;
-    audio.stopAll();
-    playBtn.innerHTML = '&#9654; Play';
+  function pause() {
+    tick();
+    stop();
+    if (beat < 0) beat = 0;
+    draw();
   }
 
-  function resetPlayback() {
-    pausePlayback();
-    moveToBeat(0);
+  function seek(target) {
+    beat = Math.max(0, Math.min(length, target));
+    if (timer != null) run();
+    else draw();
   }
 
-  function startPlayback() {
-    if (!timeline.length) return;
-    isPlaying = true;
-    lastTickMs = null;
-    playBtn.innerHTML = '&#10074;&#10074; Pause';
-    intervalId = setInterval(tick, TICK_MS);
-    if (soundToggle.checked) audio.scheduleFrom(timeline, currentBeat, currentBpm());
+  function setTempo(value) {
+    const next = validTempo(value, bpm);
+    bpmInput.value = next;
+    if (next === bpm) return;
+    tick();
+    bpm = next;
+    if (timer != null) run();
+    onTempo?.(bpm);
   }
 
   playBtn.addEventListener('click', () => {
-    if (!timeline.length) return;
-    if (isPlaying) pausePlayback();
-    else startPlayback();
+    if (timer != null) return pause();
+    if (beat >= length) beat = 0;
+    if (!beat && countToggle?.checked) beat = -countIn;
+    run();
   });
 
-  restartBtn.addEventListener('click', resetPlayback);
-
-  soundToggle.addEventListener('change', () => {
-    if (!isPlaying) return;
-    if (soundToggle.checked) audio.scheduleFrom(timeline, currentBeat, currentBpm());
-    else audio.stopAll();
+  restartBtn.addEventListener('click', () => { stop(); seek(0); });
+  bpmInput.addEventListener('change', () => setTempo(bpmInput.value));
+  bpmInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') bpmInput.blur();
   });
-
-  bpmInput.addEventListener('input', () => {
-    if (isPlaying && !scrubbing && soundToggle.checked) {
-      audio.scheduleFrom(timeline, currentBeat, currentBpm());
-    }
-  });
-
-  // Scrubbing pauses the timer/audio without changing the Play/Pause state,
-  // then resumes both from the new spot on release - dragging while notes
-  // keep firing would just sound (and look) like garbage. Scale Practice's
-  // wrapped, always-fully-visible view has no scrubber, so this is optional.
-  if (scrubInput) {
-    scrubInput.addEventListener('input', () => {
-      if (!timeline.length) return;
-      if (!scrubbing) {
-        scrubbing = true;
-        wasPlayingBeforeScrub = isPlaying;
-        if (isPlaying) {
-          clearInterval(intervalId);
-          intervalId = null;
-          audio.stopAll();
-        }
-      }
-      moveToBeat((Number(scrubInput.value) / 1000) * totalBeats);
-    });
-
-    scrubInput.addEventListener('change', () => {
-      if (!timeline.length) return;
-      scrubbing = false;
-      if (wasPlayingBeforeScrub) {
-        lastTickMs = null;
-        intervalId = setInterval(tick, TICK_MS);
-        if (soundToggle.checked) audio.scheduleFrom(timeline, currentBeat, currentBpm());
-      }
+  for (const toggle of [soundToggle, loopToggle, countToggle]) {
+    toggle?.addEventListener('change', () => {
+      if (timer == null) return;
+      tick();
+      if (beat < 0 && !countToggle?.checked) beat = 0;
+      if (timer != null) run();
     });
   }
 
+  scrubInput?.addEventListener('input', () => {
+    if (timer != null) {
+      resumeAfterScrub = true;
+      stop();
+    }
+    seek(Number(scrubInput.value) * length / 1000);
+  });
+  scrubInput?.addEventListener('change', () => {
+    if (resumeAfterScrub) run();
+    resumeAfterScrub = false;
+  });
+
   return {
-    // Loads a new timeline (from renderTuneTabSVG) into the controller,
-    // pausing any current playback first. `scrollElement` is the freshly
-    // rendered .tab-scroll div this timeline's x-positions refer to, and/or
-    // `playheadElement` (the moving marker for a wrapped/static layout) -
-    // callers replace these via innerHTML on every load, so whichever one
-    // applies must be handed in fresh each time rather than looked up once.
-    // Pass null for whichever mode isn't in use.
-    load(newTimeline, newTotalBeats, suggestedBpm, scrollElement, playheadElement = null) {
-      pausePlayback();
-      scrollDiv = scrollElement;
-      playheadEl = playheadElement;
-      timeline = newTimeline;
-      totalBeats = newTotalBeats;
-      bpmInput.value = suggestedBpm;
-      moveToBeat(0);
+    pause, seek, setTempo,
+    get tempo() { return bpm; },
+    // Reflow swaps only the coordinates. The same performance beat, repeat
+    // visit and clock survive resizing, including while paused.
+    load(next, tempo, { preserve = false, count = 0, reschedule = false } = {}) {
+      if (!preserve || !next.length) {
+        stop();
+        resumeAfterScrub = false;
+        beat = 0;
+        bpm = validTempo(tempo);
+        bpmInput.value = bpm;
+      }
+      timeline = next;
+      length = next.at(-1)?.beatEnd || 0;
+      countIn = count;
+      if (reschedule && timer != null) run();
+      else draw();
     },
   };
 }
